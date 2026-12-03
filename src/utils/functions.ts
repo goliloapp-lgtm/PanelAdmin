@@ -1544,3 +1544,176 @@ export const rejectScheduledTripForCompanyCallable = httpsCallable<
   RejectScheduledTripForCompanyResponse
 >(functions, "rejectScheduledTripForCompany");
 
+// ========================================
+// HITO 4: FACTURACIÓN, TRANSFERENCIAS Y LIQUIDACIONES (CF-105.8 – CF-105.10)
+// ========================================
+
+export type B2BInvoiceState = "emitida" | "anulada";
+export type B2BInvoicePaymentStatus =
+  | "pending"
+  | "overdue"
+  | "partially_paid"
+  | "paid"
+  | "anulled";
+
+export interface PlatformB2BInvoiceRow {
+  reference: string;
+  costCentreId: string;
+  costCentreName: string;
+  periodStart: number;
+  periodEnd: number;
+  issuedAtMs: number;
+  dueAtMs: number;
+  total: number;
+  currency: string;
+  state: B2BInvoiceState;
+  paidAmount: number;
+  hasLiveLink: boolean;
+  status: B2BInvoicePaymentStatus;
+  paidAtMs: number | null;
+}
+
+export interface PlatformDebtSummary {
+  currency: string | null;
+  currencyDecimals: number | null;
+  overdueTotal: number;
+  pendingTotal: number;
+  total: number;
+  overdueCount: number;
+  pendingCount: number;
+  invoiceCount: number;
+}
+
+export interface ListCompanyInvoicesForPlatformResponse {
+  companyId: string;
+  invoices: PlatformB2BInvoiceRow[];
+  count: number;
+  outstanding: PlatformDebtSummary;
+}
+
+/** CF-105.10: Facturas y deuda (`outstanding`) de una empresa concreta desde Consola. */
+export const listCompanyInvoicesForPlatformCallable = httpsCallable<
+  { companyId: string; limit?: number },
+  ListCompanyInvoicesForPlatformResponse
+>(functions, "listCompanyInvoicesForPlatform");
+
+export interface PendingBankTransferRow {
+  paymentId: string;
+  invoiceReference: string;
+  companyId: string;
+  countryId: string;
+  amount: number;
+  declaredReference: string;
+  receiptUrl: string;
+  reportedAtMs: number;
+}
+
+/** CF-105.9: Bandeja de transferencias pendientes de validación. */
+export const listPendingBankTransfersCallable = httpsCallable<
+  { limit?: number },
+  { payments: PendingBankTransferRow[]; count: number }
+>(functions, "listPendingBankTransfers");
+
+export interface ApproveBankTransferResponse {
+  paymentId: string;
+  invoiceReference: string;
+  status: "approved";
+  invoiceStatus: B2BInvoicePaymentStatus;
+}
+
+/** CF-105.9: Aprueba una transferencia declarada y descuenta deuda de la factura. */
+export const approveBankTransferPaymentCallable = httpsCallable<
+  { paymentId: string; reason?: string },
+  ApproveBankTransferResponse
+>(functions, "approveBankTransferPayment");
+
+export interface RejectBankTransferResponse {
+  paymentId: string;
+  invoiceReference: string;
+  status: "rejected";
+  invoiceStatus: B2BInvoicePaymentStatus;
+  notice?: "queued" | "failed" | "unaddressed" | "not-queued";
+}
+
+/** CF-105.9: Rechaza una transferencia declarada con motivo obligatorio y encola aviso. */
+export const rejectBankTransferPaymentCallable = httpsCallable<
+  { paymentId: string; reason: string },
+  RejectBankTransferResponse
+>(functions, "rejectBankTransferPayment");
+
+export interface SettlementDisbursementRow {
+  method: "cash" | "transfer";
+  amount: number;
+  reference: string;
+  paidBy: string;
+  paidAtMs: number;
+}
+
+export interface WeeklyDriverSettlementRow {
+  settlementId: string;
+  driverId: string;
+  countryId: string | null;
+  periodStart: number;
+  periodEnd: number;
+  currency: string;
+  currencyDecimals: number;
+  tripCount: number;
+  gross: number;
+  commission: number;
+  net: number;
+  paidAmount: number;
+  remaining: number;
+  status: "pending" | "partially_paid" | "paid";
+  paidAtMs: number | null;
+  disbursements: SettlementDisbursementRow[];
+}
+
+/** CF-105.8: Liquidación semanal 70/30. `weekStartMs` debe ser lunes 00:00:00.000 UTC. */
+export const listWeeklyDriverSettlementsCallable = httpsCallable<
+  { weekStartMs: number; limit?: number },
+  { settlements: WeeklyDriverSettlementRow[]; count: number }
+>(functions, "listWeeklyDriverSettlements");
+
+/** CF-105.8: Registra dispersión manual (`cash` | `transfer`) con referencia obligatoria sin `/`. */
+export const recordDriverSettlementPaymentCallable = httpsCallable<
+  {
+    settlementId: string;
+    method: "cash" | "transfer";
+    amount: number;
+    reference: string;
+  },
+  {
+    settlementId: string;
+    outcome: "recorded" | "unchanged";
+    paidAmount: number;
+    status: "partially_paid" | "paid";
+  }
+>(functions, "recordDriverSettlementPayment");
+
+export interface DriverHistorySettlementRow {
+  settlementId: string;
+  periodStart: number;
+  periodEnd: number;
+  net: number;
+  paidAmount: number;
+  status: "partially_paid" | "paid";
+  disbursements: SettlementDisbursementRow[];
+}
+
+export interface DriverSettlementHistoryResponse {
+  settlements: DriverHistorySettlementRow[];
+  count: number;
+  totals: {
+    currency: string | null;
+    currencyDecimals: number | null;
+    net: number;
+    paidAmount: number;
+  };
+}
+
+/** CF-105.10: Histórico continuo de semanas pagadas o parciales de un conductor. */
+export const listDriverSettlementHistoryCallable = httpsCallable<
+  { driverId: string; limit?: number },
+  DriverSettlementHistoryResponse
+>(functions, "listDriverSettlementHistory");
+

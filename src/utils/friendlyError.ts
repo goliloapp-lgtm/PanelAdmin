@@ -234,6 +234,35 @@ export function formatFriendlyError(
       : "Faltan documentos obligatorios aceptados en la membresía del conductor. Revisa y acepta cada documento antes de aprobar.";
   }
 
+  // 8c. Circuito Hito 4: Transferencias, Facturación y Liquidación Semanal (CF-105.8 – CF-105.10)
+  if (
+    (combined.includes("already decided") ||
+      combined.includes("already approved") ||
+      combined.includes("already rejected") ||
+      combined.includes("already paid")) &&
+    (combined.includes("payment") || combined.includes("transfer") || combined.includes("invoice"))
+  ) {
+    return "Esta transferencia o factura ya fue decidida por otro administrador. Refrescando bandeja...";
+  }
+
+  if (combined.includes("weekstartms") || combined.includes("monday") && combined.includes("utc")) {
+    return "La semana de liquidación debe iniciar exactamente en lunes 00:00 UTC.";
+  }
+
+  if (
+    combined.includes("slash") ||
+    (combined.includes("reference") && combined.includes("contain"))
+  ) {
+    return "La referencia de pago es obligatoria y no puede contener barras ('/').";
+  }
+
+  if (
+    (combined.includes("exceeds") || combined.includes("remaining")) &&
+    (combined.includes("settlement") || combined.includes("disbursement") || combined.includes("liquidac"))
+  ) {
+    return "El monto ingresado supera el saldo pendiente de liquidar al conductor o la semana cambió. Refrescando fila...";
+  }
+
   // 9. Conductor o vehículo no disponible
   if (
     combined.includes("vehicle") ||

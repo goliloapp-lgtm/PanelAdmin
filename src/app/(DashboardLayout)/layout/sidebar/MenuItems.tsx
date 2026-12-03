@@ -148,6 +148,27 @@ const Menuitems = [
     href: "/Solicitudes/nueva",
   },
   {
+    id: uniqueId(),
+    title: "Facturación y Deuda",
+    titleEn: "B2B Invoicing & Debt",
+    icon: IconFileInvoice,
+    href: "/Facturacion",
+  },
+  {
+    id: uniqueId(),
+    title: "Transferencias B2B",
+    titleEn: "B2B Bank Transfers",
+    icon: IconWallet,
+    href: "/Transferencias",
+  },
+  {
+    id: uniqueId(),
+    title: "Liquidación Conductores",
+    titleEn: "Driver Settlements",
+    icon: IconCurrencyDollar,
+    href: "/Liquidaciones",
+  },
+  {
     navlabel: true,
     subheader: "SOPORTE Y CONTROL",
     subheaderEn: "SUPPORT & CONTROL",
