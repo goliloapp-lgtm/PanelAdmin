@@ -25,6 +25,7 @@ import {
   FormControlLabel,
   Alert,
   Divider,
+  MenuItem,
 } from "@mui/material";
 import {
   IconPlus,
@@ -33,8 +34,9 @@ import {
   IconHistory,
 } from "@tabler/icons-react";
 import CustomTextField from "@/app/(DashboardLayout)/components/forms/theme-elements/CustomTextField";
-import { CostCenter, LimitRequest } from "@/types/b2b";
+import { BillingCadenceDocument, CostCenter, LimitRequest } from "@/types/b2b";
 import {
+  getBillingCadences,
   getCostCenters,
   createCostCenter,
   updateCostCenter,
@@ -43,6 +45,10 @@ import {
 } from "@/services/b2b";
 import toast from "react-hot-toast";
 import { formatFriendlyError } from "@/utils/friendlyError";
+import {
+  formatCadenceLabel,
+  formatPendingCadenceLabel,
+} from "@/utils/cadenceUtils";
 
 interface CostCenterManagerProps {
   companyId: string;
@@ -69,18 +75,24 @@ export const CostCenterManager: React.FC<CostCenterManagerProps> = ({
   const [department, setDepartment] = useState("");
   const [isUnlimited, setIsUnlimited] = useState(false);
   const [budgetLimitInput, setBudgetLimitInput] = useState<string>("2500");
+  const [budgetPeriodInput, setBudgetPeriodInput] = useState<string>("");
+  const [cadences, setCadences] = useState<BillingCadenceDocument[]>([]);
   const [changeReason, setChangeReason] = useState("");
   const [submitting, setSubmitting] = useState(false);
 
   const fetchCostCentersAndAudit = async () => {
     try {
       setLoading(true);
-      const [centersData, auditData] = await Promise.all([
+      const [centersData, auditData, cadencesData] = await Promise.all([
         getCostCenters(companyId, countryCode),
         getLimitRequests(companyId, countryCode),
+        getBillingCadences(),
       ]);
       setCostCenters(centersData);
       setLimitRequests(auditData);
+      if (cadencesData.length > 0) {
+        setCadences(cadencesData.filter((c) => c.selectable !== false && c.active !== false));
+      }
     } catch (err) {
       console.error("Error fetching cost centers:", err);
     } finally {
@@ -100,6 +112,7 @@ export const CostCenterManager: React.FC<CostCenterManagerProps> = ({
     setDepartment("");
     setIsUnlimited(false);
     setBudgetLimitInput("2500");
+    setBudgetPeriodInput("");
     setChangeReason("");
     setOpenModal(true);
   };
@@ -111,6 +124,7 @@ export const CostCenterManager: React.FC<CostCenterManagerProps> = ({
     const unlimited = cc.budgetLimit === null || cc.budgetLimit === undefined;
     setIsUnlimited(unlimited);
     setBudgetLimitInput(unlimited ? "" : String(cc.budgetLimit));
+    setBudgetPeriodInput(cc.budgetPeriod || "");
     setChangeReason("Ajuste directo de techo corporativo (CF-81)");
     setOpenModal(true);
   };
@@ -135,12 +149,16 @@ export const CostCenterManager: React.FC<CostCenterManagerProps> = ({
     try {
       setSubmitting(true);
       if (editingCenter) {
+        const currentPeriod = editingCenter.budgetPeriod || "";
+        const nextPeriod = budgetPeriodInput.trim();
+        const periodChanged = nextPeriod.length > 0 && nextPeriod !== currentPeriod;
         await updateCostCenter(
           companyId,
           editingCenter.id,
           {
             name: name.trim(),
             budgetLimit: parsedLimit,
+            ...(periodChanged ? { budgetPeriod: nextPeriod } : {}),
             // El motivo viaja en los DATOS: antes iba como cuarto argumento, que
             // `updateCostCenter` interpreta como país, y el callable escribía en
             // `countries/ajuste directo…/`.
@@ -148,7 +166,11 @@ export const CostCenterManager: React.FC<CostCenterManagerProps> = ({
           },
           countryCode
         );
-        toast.success("Límite de presupuesto actualizado correctamente.");
+        toast.success(
+          periodChanged && editingCenter.budgetWindowStart
+            ? "Techo actualizado. El cambio de cadencia aplicará al cerrar la ventana actual (D10)."
+            : "Límite de presupuesto actualizado correctamente."
+        );
       } else {
         await createCostCenter(
           companyId,
@@ -254,7 +276,21 @@ export const CostCenterManager: React.FC<CostCenterManagerProps> = ({
                   return (
                     <TableRow key={cc.id}>
                       <TableCell sx={{ fontWeight: 500 }}>{cc.name}</TableCell>
-                      <TableCell>{cc.budgetPeriod || "Mensual"}</TableCell>
+                      <TableCell>
+                        <Stack spacing={0.5} alignItems="flex-start">
+                          <Typography variant="body2">
+                            {formatCadenceLabel(cc.budgetWindowPeriod || cc.budgetPeriod)}
+                          </Typography>
+                          {formatPendingCadenceLabel(cc.budgetPeriodPending) && (
+                            <Chip
+                              label={formatPendingCadenceLabel(cc.budgetPeriodPending)}
+                              size="small"
+                              color="warning"
+                              variant="outlined"
+                            />
+                          )}
+                        </Stack>
+                      </TableCell>
                       <TableCell align="right">
                         {isNoLimit ? (
                           <Chip
@@ -413,17 +449,63 @@ export const CostCenterManager: React.FC<CostCenterManagerProps> = ({
               </Grid>
             )}
             {editingCenter && (
-              <Grid size={{ xs: 12 }}>
-                <Typography variant="caption">
-                  Motivo de Ajuste (Historial `costCentreHistory`)
-                </Typography>
-                <CustomTextField
-                  fullWidth
-                  placeholder="Ej. Ampliación de techo para cierre de mes"
-                  value={changeReason}
-                  onChange={(e: any) => setChangeReason(e.target.value)}
-                />
-              </Grid>
+              <>
+                <Grid size={{ xs: 12 }}>
+                  <Typography variant="caption">
+                    Cadencia de Facturación (D10)
+                  </Typography>
+                  <CustomTextField
+                    select
+                    fullWidth
+                    value={budgetPeriodInput}
+                    onChange={(e: any) => setBudgetPeriodInput(e.target.value)}
+                    helperText={
+                      editingCenter.budgetWindowStart
+                        ? "Centro con ventana abierta: el cambio aplicará al cierre del ciclo en curso (D10)."
+                        : "Sin ventana abierta: la cadencia cambia de inmediato."
+                    }
+                  >
+                    <MenuItem value="">
+                      Mantener actual ({formatCadenceLabel(editingCenter.budgetPeriod)})
+                    </MenuItem>
+                    {(cadences.length > 0
+                      ? cadences
+                      : [
+                          { id: "daily", label: "Diaria" },
+                          { id: "weekly", label: "Semanal" },
+                          { id: "semi-monthly", label: "Quincenal" },
+                          { id: "monthly", label: "Mensual" },
+                        ]
+                    ).map((cad: any) => (
+                      <MenuItem key={cad.id} value={cad.id}>
+                        {cad.label || formatCadenceLabel(cad.id)}
+                      </MenuItem>
+                    ))}
+                  </CustomTextField>
+                  {formatPendingCadenceLabel(editingCenter.budgetPeriodPending) && (
+                    <Alert severity="warning" sx={{ mt: 1, py: 0.25 }}>
+                      <Typography variant="caption">
+                        Cambio programado actual:{" "}
+                        <strong>
+                          {formatPendingCadenceLabel(editingCenter.budgetPeriodPending)}
+                        </strong>
+                      </Typography>
+                    </Alert>
+                  )}
+                </Grid>
+
+                <Grid size={{ xs: 12 }}>
+                  <Typography variant="caption">
+                    Motivo de Ajuste (Historial `costCentreHistory`)
+                  </Typography>
+                  <CustomTextField
+                    fullWidth
+                    placeholder="Ej. Ampliación de techo para cierre de mes"
+                    value={changeReason}
+                    onChange={(e: any) => setChangeReason(e.target.value)}
+                  />
+                </Grid>
+              </>
             )}
           </Grid>
         </DialogContent>

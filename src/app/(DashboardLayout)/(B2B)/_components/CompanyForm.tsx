@@ -373,7 +373,10 @@ export const CompanyForm: React.FC<CompanyFormProps> = ({
                   Boolean(formik.errors.billingPeriod)
                 }
                 helperText={
-                  formik.touched.billingPeriod && formik.errors.billingPeriod
+                  (formik.touched.billingPeriod && formik.errors.billingPeriod) ||
+                  (isEditing
+                    ? "Centros sin cadencia propia programan el cambio al cierre de su ventana actual (D10)."
+                    : undefined)
                 }
               >
                 {cadences.map((cadence) => (

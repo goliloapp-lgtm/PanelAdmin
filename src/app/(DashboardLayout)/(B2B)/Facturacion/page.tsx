@@ -79,6 +79,9 @@ function FacturacionContent() {
   const [outstanding, setOutstanding] = useState<PlatformDebtSummary | null>(null);
   const [loadingInvoices, setLoadingInvoices] = useState(false);
   const [invoicesError, setInvoicesError] = useState<string | null>(null);
+  const [statusFilter, setStatusFilter] = useState<
+    "all" | "open" | "overdue" | "paid" | "anulled"
+  >("all");
 
   useEffect(() => {
     let cancelled = false;
@@ -163,6 +166,26 @@ function FacturacionContent() {
     () => companies.find((c) => c.id === selectedCompanyId),
     [companies, selectedCompanyId]
   );
+
+  const invoiceCounts = useMemo(() => {
+    const open = invoices.filter(
+      (i) => i.status === "pending" || i.status === "overdue" || i.status === "partially_paid"
+    ).length;
+    const overdue = invoices.filter((i) => i.status === "overdue").length;
+    const paid = invoices.filter((i) => i.status === "paid").length;
+    const anulled = invoices.filter((i) => i.status === "anulled").length;
+    return { all: invoices.length, open, overdue, paid, anulled };
+  }, [invoices]);
+
+  const filteredInvoices = useMemo(() => {
+    if (statusFilter === "all") return invoices;
+    if (statusFilter === "open") {
+      return invoices.filter(
+        (i) => i.status === "pending" || i.status === "overdue" || i.status === "partially_paid"
+      );
+    }
+    return invoices.filter((i) => i.status === statusFilter);
+  }, [invoices, statusFilter]);
 
   const handleCopyRef = async (ref: string) => {
     try {
@@ -427,93 +450,131 @@ function FacturacionContent() {
               </Typography>
             </Box>
           ) : (
-            <TableContainer component={Paper} variant="outlined">
-              <Table size="small">
-                <TableHead>
-                  <TableRow sx={{ bgcolor: "grey.50" }}>
-                    <TableCell>Referencia</TableCell>
-                    <TableCell>Centro de Costo</TableCell>
-                    <TableCell>Período</TableCell>
-                    <TableCell>Vencimiento</TableCell>
-                    <TableCell align="right">Total</TableCell>
-                    <TableCell align="right">Pagado</TableCell>
-                    <TableCell align="right">Saldo</TableCell>
-                    <TableCell>Estado</TableCell>
-                    <TableCell align="center">Link n1co</TableCell>
-                  </TableRow>
-                </TableHead>
-                <TableBody>
-                  {invoices.map((inv) => {
-                    const saldo = Math.max(
-                      0,
-                      Number(inv.total || 0) - Number(inv.paidAmount || 0)
-                    );
-                    const chip = STATUS_CHIP_PROPS[inv.status] || STATUS_CHIP_PROPS.pending;
-                    return (
-                      <TableRow key={inv.reference} hover>
-                        <TableCell>
-                          <Stack direction="row" spacing={0.5} alignItems="center">
-                            <Typography variant="body2" fontFamily="monospace" fontWeight={600}>
-                              {inv.reference}
-                            </Typography>
-                            <Tooltip title="Copiar referencia">
-                              <Button
-                                size="small"
-                                sx={{ minWidth: 28, p: 0.5 }}
-                                onClick={() => void handleCopyRef(inv.reference)}
-                              >
-                                <IconCopy size={14} />
-                              </Button>
-                            </Tooltip>
-                          </Stack>
-                        </TableCell>
-                        <TableCell>{inv.costCentreName}</TableCell>
-                        <TableCell>
-                          {formatEpochDate(inv.periodStart)} – {formatEpochDate(inv.periodEnd)}
-                        </TableCell>
-                        <TableCell>{formatEpochDate(inv.dueAtMs)}</TableCell>
-                        <TableCell align="right">
-                          {formatMoney(inv.total, inv.currency)}
-                        </TableCell>
-                        <TableCell align="right">
-                          <Typography variant="body2" color="success.main" fontWeight={600}>
-                            {formatMoney(inv.paidAmount, inv.currency)}
-                          </Typography>
-                        </TableCell>
-                        <TableCell align="right">
-                          <Typography variant="body2" fontWeight={700}>
-                            {formatMoney(saldo, inv.currency)}
-                          </Typography>
-                        </TableCell>
-                        <TableCell>
-                          <Chip
-                            label={chip.label}
-                            color={chip.color}
-                            size="small"
-                            variant="outlined"
-                          />
-                        </TableCell>
-                        <TableCell align="center">
-                          {inv.hasLiveLink ? (
-                            <Chip
-                              icon={<IconLink size={13} />}
-                              label="Activo"
-                              size="small"
-                              color="info"
-                              variant="outlined"
-                            />
-                          ) : (
-                            <Typography variant="caption" color="text.secondary">
-                              —
-                            </Typography>
-                          )}
-                        </TableCell>
+            <Stack spacing={2}>
+              {invoices.length >= 100 && (
+                <Alert severity="info">
+                  Se muestran las 100 facturas más recientes y priorizadas (límite actual de
+                  consulta D12).
+                </Alert>
+              )}
+
+              <Stack direction="row" spacing={1} flexWrap="wrap" useFlexGap>
+                {(
+                  [
+                    { key: "all", label: `Todas (${invoiceCounts.all})` },
+                    { key: "open", label: `Por pagar (${invoiceCounts.open})` },
+                    { key: "overdue", label: `Vencidas (${invoiceCounts.overdue})` },
+                    { key: "paid", label: `Pagadas (${invoiceCounts.paid})` },
+                    { key: "anulled", label: `Anuladas (${invoiceCounts.anulled})` },
+                  ] as const
+                ).map((tab) => (
+                  <Chip
+                    key={tab.key}
+                    label={tab.label}
+                    clickable
+                    color={statusFilter === tab.key ? "primary" : "default"}
+                    variant={statusFilter === tab.key ? "filled" : "outlined"}
+                    onClick={() => setStatusFilter(tab.key)}
+                  />
+                ))}
+              </Stack>
+
+              {filteredInvoices.length === 0 ? (
+                <Box textAlign="center" py={4}>
+                  <Typography variant="body2" color="text.secondary">
+                    No hay facturas en el estado seleccionado.
+                  </Typography>
+                </Box>
+              ) : (
+                <TableContainer component={Paper} variant="outlined">
+                  <Table size="small">
+                    <TableHead>
+                      <TableRow sx={{ bgcolor: "grey.50" }}>
+                        <TableCell>Referencia</TableCell>
+                        <TableCell>Centro de Costo</TableCell>
+                        <TableCell>Período</TableCell>
+                        <TableCell>Vencimiento</TableCell>
+                        <TableCell align="right">Total</TableCell>
+                        <TableCell align="right">Pagado</TableCell>
+                        <TableCell align="right">Saldo</TableCell>
+                        <TableCell>Estado</TableCell>
+                        <TableCell align="center">Link n1co</TableCell>
                       </TableRow>
-                    );
-                  })}
-                </TableBody>
-              </Table>
-            </TableContainer>
+                    </TableHead>
+                    <TableBody>
+                      {filteredInvoices.map((inv) => {
+                        const saldo = Math.max(
+                          0,
+                          Number(inv.total || 0) - Number(inv.paidAmount || 0)
+                        );
+                        const chip = STATUS_CHIP_PROPS[inv.status] || STATUS_CHIP_PROPS.pending;
+                        return (
+                          <TableRow key={inv.reference} hover>
+                            <TableCell>
+                              <Stack direction="row" spacing={0.5} alignItems="center">
+                                <Typography variant="body2" fontFamily="monospace" fontWeight={600}>
+                                  {inv.reference}
+                                </Typography>
+                                <Tooltip title="Copiar referencia">
+                                  <Button
+                                    size="small"
+                                    sx={{ minWidth: 28, p: 0.5 }}
+                                    onClick={() => void handleCopyRef(inv.reference)}
+                                  >
+                                    <IconCopy size={14} />
+                                  </Button>
+                                </Tooltip>
+                              </Stack>
+                            </TableCell>
+                            <TableCell>{inv.costCentreName}</TableCell>
+                            <TableCell>
+                              {formatEpochDate(inv.periodStart)} – {formatEpochDate(inv.periodEnd)}
+                            </TableCell>
+                            <TableCell>{formatEpochDate(inv.dueAtMs)}</TableCell>
+                            <TableCell align="right">
+                              {formatMoney(inv.total, inv.currency)}
+                            </TableCell>
+                            <TableCell align="right">
+                              <Typography variant="body2" color="success.main" fontWeight={600}>
+                                {formatMoney(inv.paidAmount, inv.currency)}
+                              </Typography>
+                            </TableCell>
+                            <TableCell align="right">
+                              <Typography variant="body2" fontWeight={700}>
+                                {formatMoney(saldo, inv.currency)}
+                              </Typography>
+                            </TableCell>
+                            <TableCell>
+                              <Chip
+                                label={chip.label}
+                                color={chip.color}
+                                size="small"
+                                variant="outlined"
+                              />
+                            </TableCell>
+                            <TableCell align="center">
+                              {inv.hasLiveLink ? (
+                                <Chip
+                                  icon={<IconLink size={13} />}
+                                  label="Activo"
+                                  size="small"
+                                  color="info"
+                                  variant="outlined"
+                                />
+                              ) : (
+                                <Typography variant="caption" color="text.secondary">
+                                  —
+                                </Typography>
+                              )}
+                            </TableCell>
+                          </TableRow>
+                        );
+                      })}
+                    </TableBody>
+                  </Table>
+                </TableContainer>
+              )}
+            </Stack>
           )}
         </DashboardCard>
       </Stack>

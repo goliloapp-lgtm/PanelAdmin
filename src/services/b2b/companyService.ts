@@ -521,6 +521,9 @@ const readCostCenters = async (
         department: c.name,
         budgetLimit: normalizeBudgetLimitValue(c.budgetLimit),
         monthlyBudget: normalizeBudgetLimitValue(c.budgetLimit),
+        budgetPeriod: c.budgetPeriod,
+        budgetWindowPeriod: c.budgetWindowPeriod,
+        budgetPeriodPending: c.budgetPeriodPending,
         spent: typeof c.spent === "number" ? c.spent : 0,
         reserved: typeof c.reserved === "number" ? c.reserved : 0,
         budgetWindowStart: c.budgetWindowStartAt ?? null,
@@ -548,6 +551,13 @@ const readCostCenters = async (
       ...raw,
       department: raw.department || raw.name || "General",
       budgetLimit: normalizeBudgetLimitValue(raw.budgetLimit),
+      budgetWindowPeriod: raw.budgetWindowPeriod,
+      budgetPeriodPending: raw.pendingBudgetPeriod
+        ? {
+            budgetPeriod: raw.pendingBudgetPeriod.budgetPeriod,
+            effectiveFromMs: raw.pendingBudgetPeriod.effectiveFromMs,
+          }
+        : undefined,
       spent: typeof raw.spent === "number" ? raw.spent : 0,
       reserved: typeof raw.reserved === "number" ? raw.reserved : 0,
       status: raw.active === false ? "inactive" : raw.status || "active",
@@ -623,6 +633,7 @@ export const updateCostCenter = async (
     costCentreId: string;
     name?: string;
     budgetLimit?: number | null;
+    budgetPeriod?: string;
     active?: boolean;
     reason?: string;
   } = {
@@ -638,6 +649,9 @@ export const updateCostCenter = async (
     const normalized = normalizeBudgetLimitValue(data.budgetLimit);
     payload.budgetLimit =
       normalized === null ? null : Math.max(1, Math.round(normalized));
+  }
+  if (typeof data.budgetPeriod === "string" && data.budgetPeriod.trim()) {
+    payload.budgetPeriod = data.budgetPeriod.trim();
   }
   if (data.status !== undefined) {
     payload.active = data.status === "active";

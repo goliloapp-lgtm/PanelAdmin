@@ -88,6 +88,11 @@ export interface B2BCompany {
  * Regla de ausencia invertida: `budgetLimit === null` o `undefined` significa SIN LÍMITE.
  * Nunca inicializar un `budgetLimit` ausente a `0` (`0` bloquea todos los viajes).
  */
+export interface PendingBudgetPeriod {
+  budgetPeriod: string;
+  effectiveFromMs: number;
+}
+
 export interface CostCenter {
   id: string;
   code?: string;
@@ -96,6 +101,8 @@ export interface CostCenter {
   budgetLimit: number | null;
   monthlyBudget?: number | null;
   budgetPeriod?: string;
+  budgetWindowPeriod?: string;
+  budgetPeriodPending?: PendingBudgetPeriod;
   spent: number;
   reserved?: number;
   budgetWindowStart?: number | null;

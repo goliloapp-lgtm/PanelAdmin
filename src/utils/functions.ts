@@ -709,10 +709,16 @@ export interface CostCentreRow {
   costCentreId: string;
   name: string;
   budgetLimit?: number;
+  budgetPeriod?: string;
   reserved: number;
   spent: number;
   active: boolean;
   budgetWindowStartAt?: number;
+  budgetWindowPeriod?: string;
+  budgetPeriodPending?: {
+    budgetPeriod: string;
+    effectiveFromMs: number;
+  };
 }
 
 export const createCostCentreCallable = httpsCallable<
@@ -721,6 +727,7 @@ export const createCostCentreCallable = httpsCallable<
     countryId?: string;
     name: string;
     budgetLimit?: number;
+    budgetPeriod?: string;
   },
   CostCentreRow
 >(functions, "createCostCentre");
@@ -732,7 +739,9 @@ export const updateCostCentreCallable = httpsCallable<
     costCentreId: string;
     name?: string;
     budgetLimit?: number | null;
+    budgetPeriod?: string;
     active?: boolean;
+    reason?: string;
   },
   CostCentreRow
 >(functions, "updateCostCentre");
