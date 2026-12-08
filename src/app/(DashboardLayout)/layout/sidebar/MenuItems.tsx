@@ -22,6 +22,9 @@ import {
 
 import { uniqueId } from "lodash";
 
+// Flag de visibilidad en UI: mantener ruta y pantalla intactas para reactivar fácilmente.
+const SHOW_B2B_TRANSFERS_MENU = false;
+
 const Menuitems = [
   {
     navlabel: true,
@@ -154,13 +157,17 @@ const Menuitems = [
     icon: IconFileInvoice,
     href: "/Facturacion",
   },
-  {
-    id: uniqueId(),
-    title: "Transferencias B2B",
-    titleEn: "B2B Bank Transfers",
-    icon: IconWallet,
-    href: "/Transferencias",
-  },
+  ...(SHOW_B2B_TRANSFERS_MENU
+    ? [
+        {
+          id: uniqueId(),
+          title: "Transferencias B2B",
+          titleEn: "B2B Bank Transfers",
+          icon: IconWallet,
+          href: "/Transferencias",
+        },
+      ]
+    : []),
   {
     id: uniqueId(),
     title: "Liquidación Conductores",
