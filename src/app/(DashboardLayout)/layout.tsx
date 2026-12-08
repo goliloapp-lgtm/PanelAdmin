@@ -3,7 +3,6 @@ import { styled, Container, Box } from "@mui/material";
 import React, { useState } from "react";
 import Header from "@/app/(DashboardLayout)/layout/header/Header";
 import Sidebar from "@/app/(DashboardLayout)/layout/sidebar/Sidebar";
-import { LanguageProvider } from "@/contexts/LanguageContext";
 
 
 const MainWrapper = styled("div")(() => ({
@@ -35,30 +34,28 @@ export default function RootLayout({
   const [isSidebarOpen, setSidebarOpen] = useState(true);
   const [isMobileSidebarOpen, setMobileSidebarOpen] = useState(false);
   return (
-    <LanguageProvider>
-      <MainWrapper className="mainwrapper">
+    <MainWrapper className="mainwrapper">
+     
+      <Sidebar
+        isSidebarOpen={isSidebarOpen}
+        isMobileSidebarOpen={isMobileSidebarOpen}
+        onSidebarClose={() => setMobileSidebarOpen(false)}
+      />
+     
+      <PageWrapper className="page-wrapper">
+      
+        <Header toggleMobileSidebar={() => setMobileSidebarOpen(true)} />
        
-        <Sidebar
-          isSidebarOpen={isSidebarOpen}
-          isMobileSidebarOpen={isMobileSidebarOpen}
-          onSidebarClose={() => setMobileSidebarOpen(false)}
-        />
-       
-        <PageWrapper className="page-wrapper">
-        
-          <Header toggleMobileSidebar={() => setMobileSidebarOpen(true)} />
-         
-          <Container
-            sx={{
-              paddingTop: "20px",
-              maxWidth: "1200px",
-            }}
-          >
-            
-            <Box sx={{ minHeight: "calc(100vh - 170px)" }}>{children}</Box>
-          </Container>
-        </PageWrapper>
-      </MainWrapper>
-    </LanguageProvider>
+        <Container
+          sx={{
+            paddingTop: "20px",
+            maxWidth: "1200px",
+          }}
+        >
+          
+          <Box sx={{ minHeight: "calc(100vh - 170px)" }}>{children}</Box>
+        </Container>
+      </PageWrapper>
+    </MainWrapper>
   );
 }

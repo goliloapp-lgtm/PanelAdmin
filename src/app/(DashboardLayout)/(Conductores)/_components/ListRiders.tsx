@@ -24,6 +24,7 @@ import EditRiderModal from './EditRiderModal';
 import EditDriverModal from './EditDriverModal';
 import PaymentModal from './PaymentModal';
 import { Driver } from './Riders'; 
+import { useLanguage } from '@/contexts/LanguageContext';
 
 export interface Rider {
     driverId: string;
@@ -48,6 +49,7 @@ export interface Rider {
 type Order = 'asc' | 'desc';
 
 const ListRiders = () => {
+    const { t } = useLanguage();
     const [verifiedDrivers, setVerifiedDrivers] = useState<Driver[]>([]);
     const [usersDict, setUsersDict] = useState<Record<string, any>>({});
     const [vehiclesDict, setVehiclesDict] = useState<Record<string, any>>({});
@@ -226,7 +228,7 @@ const ListRiders = () => {
         return verifiedDrivers.map(driver => {
             const activeData = activeRidersDict[driver.uid];
             const userData = usersDict[driver.userId];
-            const driverName = userData ? `${userData.firstName || ''} ${userData.lastName || ''}`.trim() : "Desconocido";
+            const driverName = userData ? `${userData.firstName || ''} ${userData.lastName || ''}`.trim() : t("Desconocido", "Unknown");
             const hasStripeAccount = !!driverAccountsDict[driver.uid]?.stripeAccountId;
             const veh = vehiclesDict[driver.uid];
             const vehicleBrand = veh?.brand || driver.vehicleBrand || "N/A";
@@ -269,7 +271,7 @@ const ListRiders = () => {
                 } as Rider;
             }
         });
-    }, [verifiedDrivers, usersDict, activeRidersDict, driverAccountsDict, vehiclesDict]);
+    }, [verifiedDrivers, usersDict, activeRidersDict, driverAccountsDict, vehiclesDict, t]);
 
     const filteredRiders = useMemo(() => {
         if (!searchTerm.trim()) return riders;
@@ -313,17 +315,34 @@ const ListRiders = () => {
         [sortedRiders, page, rowsPerPage],
     );
 
+    const getStatusLabel = (status: string) => {
+        const normalized = (status || '').trim().toLowerCase();
+        if (normalized === 'disponible' || normalized === 'available') {
+            return t('Disponible', 'Available');
+        }
+        if (normalized === 'no disponible' || normalized === 'unavailable') {
+            return t('No disponible', 'Unavailable');
+        }
+        if (normalized === 'ocupado' || normalized === 'busy') {
+            return t('Ocupado', 'Busy');
+        }
+        if (normalized === 'en viaje' || normalized === 'en_viaje' || normalized === 'on trip') {
+            return t('En viaje', 'On trip');
+        }
+        return status || t('No disponible', 'Unavailable');
+    };
+
     if (loading) {
-        return <Typography>Cargando conductores...</Typography>;
+        return <Typography>{t("Cargando conductores...", "Loading drivers...")}</Typography>;
     }
 
     return (
         <>
             <DashboardCard 
-                title="Conductores Verificados"
+                title={t("Conductores Verificados", "Verified Drivers")}
                 action={
                     <TextField
-                        placeholder="Buscar por nombre..."
+                        placeholder={t("Buscar por nombre...", "Search by name...")}
                         size="small"
                         value={searchTerm}
                         onChange={handleSearchChange}
@@ -342,7 +361,7 @@ const ListRiders = () => {
             >
                 <Box sx={{ overflow: 'auto', width: { xs: '280px', sm: 'auto' } }}>
                     <Table
-                        aria-label="simple table"
+                        aria-label={t("tabla de conductores verificados", "verified drivers table")}
                         sx={{
                             whiteSpace: "nowrap",
                             mt: 2
@@ -352,7 +371,7 @@ const ListRiders = () => {
                             <TableRow>
                                 <TableCell>
                                     <Typography variant="subtitle2" fontWeight={600}>
-                                        Foto
+                                        {t("Foto", "Photo")}
                                     </Typography>
                                 </TableCell>
                                 <TableCell>
@@ -362,7 +381,7 @@ const ListRiders = () => {
                                         onClick={() => handleRequestSort('driverName')}
                                     >
                                         <Typography variant="subtitle2" fontWeight={600}>
-                                            Nombre
+                                            {t("Nombre", "Name")}
                                         </Typography>
                                     </TableSortLabel>
                                 </TableCell>
@@ -373,13 +392,13 @@ const ListRiders = () => {
                                         onClick={() => handleRequestSort('vehicleBrand')}
                                     >
                                         <Typography variant="subtitle2" fontWeight={600}>
-                                            Vehículo
+                                            {t("Vehículo", "Vehicle")}
                                         </Typography>
                                     </TableSortLabel>
                                 </TableCell>
                                 <TableCell>
                                     <Typography variant="subtitle2" fontWeight={600}>
-                                        Placa
+                                        {t("Placa", "Plate")}
                                     </Typography>
                                 </TableCell>
                                 <TableCell>
@@ -389,7 +408,7 @@ const ListRiders = () => {
                                         onClick={() => handleRequestSort('hasStripeAccount')}
                                     >
                                         <Typography variant="subtitle2" fontWeight={600}>
-                                            Cuenta
+                                            {t("Cuenta", "Account")}
                                         </Typography>
                                     </TableSortLabel>
                                 </TableCell>
@@ -400,13 +419,13 @@ const ListRiders = () => {
                                         onClick={() => handleRequestSort('status')}
                                     >
                                         <Typography variant="subtitle2" fontWeight={600}>
-                                            Estado
+                                            {t("Estado", "Status")}
                                         </Typography>
                                     </TableSortLabel>
                                 </TableCell>
                                 <TableCell align="right">
                                     <Typography variant="subtitle2" fontWeight={600}>
-                                        Acciones
+                                        {t("Acciones", "Actions")}
                                     </Typography>
                                 </TableCell>
                             </TableRow>
@@ -416,7 +435,9 @@ const ListRiders = () => {
                                 <TableRow>
                                     <TableCell colSpan={7} align="center">
                                         <Typography variant="subtitle1" sx={{ py: 3, color: 'text.secondary' }}>
-                                            No se encontraron conductores con ese nombre
+                                            {searchTerm.trim()
+                                                ? t("No se encontraron conductores con ese nombre", "No drivers found with that name")
+                                                : t("No hay conductores verificados", "No verified drivers")}
                                         </Typography>
                                     </TableCell>
                                 </TableRow>
@@ -440,7 +461,8 @@ const ListRiders = () => {
                                             <Typography color="textSecondary" variant="subtitle2" fontWeight={400}>
                                                 {rider.vehicleBrand} {rider.vehicleModel}
                                             </Typography>
-                                        </TableCell>                                        <TableCell>
+                                        </TableCell>
+                                        <TableCell>
                                             <Typography variant="subtitle2">
                                                 {rider.licensePlate}
                                             </Typography>
@@ -449,7 +471,7 @@ const ListRiders = () => {
                                             <Chip
                                                 color={rider.hasStripeAccount ? 'success' : 'error'}
                                                 size="small"
-                                                label={rider.hasStripeAccount ? 'Sí' : 'No'}
+                                                label={rider.hasStripeAccount ? t('Sí', 'Yes') : t('No', 'No')}
                                             />
                                         </TableCell>
                                         <TableCell>
@@ -459,20 +481,20 @@ const ListRiders = () => {
                                                     rider.status === 'No disponible' ? 'default' : 'warning'
                                                 }
                                                 size="small"
-                                                label={rider.status}
+                                                label={getStatusLabel(rider.status)}
                                             ></Chip>
                                         </TableCell>
                                         <TableCell align="right">
                                             <Box sx={{ display: 'flex', gap: 1, justifyContent: 'flex-end' }}>
                                                 <Button variant="contained" color="primary" onClick={() => handleOpenModal(rider)}>
-                                                    Editar
+                                                    {t("Editar", "Edit")}
                                                 </Button>
                                                 <Button 
                                                     variant="contained" 
                                                     color="success" 
                                                     onClick={() => handleOpenPaymentModal(rider)}
                                                 >
-                                                    Pagar
+                                                    {t("Pagar", "Pay")}
                                                 </Button>
                                             </Box>
                                         </TableCell>
@@ -490,6 +512,10 @@ const ListRiders = () => {
                     page={page}
                     onPageChange={handleChangePage}
                     onRowsPerPageChange={handleChangeRowsPerPage}
+                    labelRowsPerPage={t("Filas por página:", "Rows per page:")}
+                    labelDisplayedRows={({ from, to, count }) =>
+                        t(`${from}-${to} de ${count}`, `${from}-${to} of ${count}`)
+                    }
                 />
             </DashboardCard>
             {selectedRider && (

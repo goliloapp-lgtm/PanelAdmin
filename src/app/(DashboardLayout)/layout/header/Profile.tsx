@@ -15,8 +15,10 @@ import { IconUser } from "@tabler/icons-react";
 import { getAuth, onAuthStateChanged } from "firebase/auth";
 import { getFirestore, doc, onSnapshot } from "firebase/firestore";
 import { firebaseApp } from "@/utils/firebase";
+import { useLanguage } from "@/contexts/LanguageContext";
 
 const Profile = () => {
+  const { t } = useLanguage();
   const [anchorEl2, setAnchorEl2] = useState(null);
   const [userPhoto, setUserPhoto] = useState<string>("/images/profile/user-1.jpg");
   const [userName, setUserName] = useState<string>("");
@@ -117,7 +119,7 @@ const Profile = () => {
           <ListItemIcon>
             <IconUser width={20} />
           </ListItemIcon>
-          <ListItemText>Mi Perfil</ListItemText>
+          <ListItemText>{t("Mi Perfil", "My Profile")}</ListItemText>
         </MenuItem>
         <Box mt={1} py={1} px={2}>
           <Button
@@ -128,7 +130,7 @@ const Profile = () => {
             fullWidth
             onClick={logout}
           >
-            Logout
+            {t("Cerrar Sesión", "Logout")}
           </Button>
         </Box>
       </Menu>

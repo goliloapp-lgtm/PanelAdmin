@@ -1,14 +1,20 @@
 "use client";
-import Link from "next/link";
-import { Grid, Box, Card, Stack, Typography } from "@mui/material";
+import { Grid, Box, Card, Button } from "@mui/material";
+import { IconLanguage } from "@tabler/icons-react";
 // components
 import PageContainer from "@/app/(DashboardLayout)/components/container/PageContainer";
 import Logo from "@/app/(DashboardLayout)/layout/shared/logo/Logo";
 import AuthLogin from "../auth/AuthLogin";
+import { useLanguage } from "@/contexts/LanguageContext";
 
-const Login2 = () => {
+const Login2Content = () => {
+  const { isEn, toggleLang, t } = useLanguage();
+
   return (
-    <PageContainer title="Login" description="this is Login page">
+    <PageContainer
+      title={t("Iniciar Sesión", "Login")}
+      description={t("Acceso al panel administrativo de Lilo", "Lilo admin dashboard login")}
+    >
       <Box
         sx={{
           position: "relative",
@@ -24,6 +30,24 @@ const Login2 = () => {
           },
         }}
       >
+        <Button
+          size="small"
+          variant="outlined"
+          startIcon={<IconLanguage size={18} />}
+          onClick={toggleLang}
+          sx={{
+            position: "absolute",
+            top: 16,
+            right: 20,
+            zIndex: 2,
+            fontWeight: 700,
+            borderRadius: 2,
+            textTransform: "none",
+            bgcolor: "background.paper",
+          }}
+        >
+          {isEn ? "EN 🇺🇸 / ES" : "ES 🇸🇻 / EN"}
+        </Button>
         <Grid
           container
           spacing={0}
@@ -54,5 +78,9 @@ const Login2 = () => {
       </Box>
     </PageContainer>
   );
+};
+
+const Login2 = () => {
+  return <Login2Content />;
 };
 export default Login2;

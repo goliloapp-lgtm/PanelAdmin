@@ -15,8 +15,13 @@ import {
   CircularProgress,
   Stack,
 } from "@mui/material";
+import { IconLanguage } from "@tabler/icons-react";
+import { useLanguage } from "@/contexts/LanguageContext";
+
+type ErrorKey = "missing_code" | "expired_code" | "short_password" | "mismatch" | "submit_failed";
 
 function EstablecerClaveAdminContent() {
+  const { isEn, toggleLang, t } = useLanguage();
   const router = useRouter();
   const searchParams = useSearchParams();
   const oobCode = searchParams.get("oobCode") || "";
@@ -26,12 +31,13 @@ function EstablecerClaveAdminContent() {
   const [newPassword, setNewPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
   const [submitting, setSubmitting] = useState(false);
-  const [error, setError] = useState("");
+  const [errorKey, setErrorKey] = useState<ErrorKey | null>(null);
+  const [rawError, setRawError] = useState("");
   const [success, setSuccess] = useState(false);
 
   useEffect(() => {
     if (!oobCode) {
-      setError("Enlace inválido: falta el código de activación (oobCode).");
+      setErrorKey("missing_code");
       setVerifying(false);
       return;
     }
@@ -46,7 +52,7 @@ function EstablecerClaveAdminContent() {
       })
       .catch(() => {
         if (active) {
-          setError("El enlace ha expirado o ya fue utilizado.");
+          setErrorKey("expired_code");
           setVerifying(false);
         }
       });
@@ -58,13 +64,14 @@ function EstablecerClaveAdminContent() {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    setError("");
+    setErrorKey(null);
+    setRawError("");
     if (newPassword.length < 8) {
-      setError("La contraseña debe tener al menos 8 caracteres.");
+      setErrorKey("short_password");
       return;
     }
     if (newPassword !== confirmPassword) {
-      setError("Las contraseñas no coinciden.");
+      setErrorKey("mismatch");
       return;
     }
 
@@ -74,14 +81,42 @@ function EstablecerClaveAdminContent() {
       setSuccess(true);
       setTimeout(() => router.push("/authentication/login"), 2000);
     } catch (err: any) {
-      setError(err?.message || "No se pudo establecer la contraseña.");
+      setErrorKey("submit_failed");
+      setRawError(err?.message || "");
     } finally {
       setSubmitting(false);
     }
   };
 
+  const errorMessage = (() => {
+    switch (errorKey) {
+      case "missing_code":
+        return t(
+          "Enlace inválido: falta el código de activación (oobCode).",
+          "Invalid link: activation code (oobCode) is missing."
+        );
+      case "expired_code":
+        return t(
+          "El enlace ha expirado o ya fue utilizado.",
+          "The link has expired or has already been used."
+        );
+      case "short_password":
+        return t(
+          "La contraseña debe tener al menos 8 caracteres.",
+          "Password must be at least 8 characters long."
+        );
+      case "mismatch":
+        return t("Las contraseñas no coinciden.", "Passwords do not match.");
+      case "submit_failed":
+        return rawError || t("No se pudo establecer la contraseña.", "Could not set the password.");
+      default:
+        return "";
+    }
+  })();
+
   return (
     <Box
+      position="relative"
       minHeight="100vh"
       display="flex"
       alignItems="center"
@@ -89,13 +124,33 @@ function EstablecerClaveAdminContent() {
       bgcolor="#f2f6fa"
       p={2}
     >
+      <Button
+        size="small"
+        variant="outlined"
+        startIcon={<IconLanguage size={18} />}
+        onClick={toggleLang}
+        sx={{
+          position: "absolute",
+          top: 16,
+          right: 20,
+          fontWeight: 700,
+          borderRadius: 2,
+          textTransform: "none",
+          bgcolor: "background.paper",
+        }}
+      >
+        {isEn ? "EN 🇺🇸 / ES" : "ES 🇸🇻 / EN"}
+      </Button>
       <Card sx={{ maxWidth: 440, width: "100%", p: 1 }}>
         <CardContent>
           <Typography variant="h5" fontWeight={700} gutterBottom>
-            Establecer Contraseña · Lilo Admin
+            {t("Establecer Contraseña · Lilo Admin", "Set Password · Lilo Admin")}
           </Typography>
           <Typography variant="body2" color="textSecondary" mb={2.5}>
-            Configura tu contraseña de plataforma para ingresar al panel administrativo.
+            {t(
+              "Configura tu contraseña de plataforma para ingresar al panel administrativo.",
+              "Set up your platform password to sign in to the admin dashboard."
+            )}
           </Typography>
 
           {verifying ? (
@@ -104,20 +159,23 @@ function EstablecerClaveAdminContent() {
             </Box>
           ) : success ? (
             <Alert severity="success">
-              Contraseña establecida correctamente. Redirigiendo a inicio de sesión...
+              {t(
+                "Contraseña establecida correctamente. Redirigiendo a inicio de sesión...",
+                "Password set successfully. Redirecting to sign in..."
+              )}
             </Alert>
           ) : (
             <form onSubmit={handleSubmit}>
               <Stack spacing={2}>
                 {email && (
                   <Alert severity="info">
-                    Cuenta: <strong>{email}</strong>
+                    {t("Cuenta", "Account")}: <strong>{email}</strong>
                   </Alert>
                 )}
-                {error && <Alert severity="error">{error}</Alert>}
+                {errorMessage && <Alert severity="error">{errorMessage}</Alert>}
                 <TextField
                   type="password"
-                  label="Nueva contraseña (mín. 8 caracteres)"
+                  label={t("Nueva contraseña (mín. 8 caracteres)", "New password (min. 8 characters)")}
                   size="small"
                   fullWidth
                   required
@@ -127,7 +185,7 @@ function EstablecerClaveAdminContent() {
                 />
                 <TextField
                   type="password"
-                  label="Confirmar contraseña"
+                  label={t("Confirmar contraseña", "Confirm password")}
                   size="small"
                   fullWidth
                   required
@@ -141,7 +199,7 @@ function EstablecerClaveAdminContent() {
                   fullWidth
                   disabled={!oobCode || submitting}
                 >
-                  {submitting ? "Guardando..." : "Guardar Contraseña"}
+                  {submitting ? t("Guardando...", "Saving...") : t("Guardar Contraseña", "Save Password")}
                 </Button>
               </Stack>
             </form>

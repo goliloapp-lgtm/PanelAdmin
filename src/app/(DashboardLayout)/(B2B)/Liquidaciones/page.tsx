@@ -53,6 +53,7 @@ import {
   WeeklyDriverSettlementRow,
 } from "@/utils/functions";
 import { formatFriendlyError } from "@/utils/friendlyError";
+import { useLanguage } from "@/contexts/LanguageContext";
 import {
   exportRowsToCsv,
   formatEpochDateTime,
@@ -65,14 +66,15 @@ import {
 
 const SETTLEMENT_STATUS_CHIP: Record<
   WeeklyDriverSettlementRow["status"],
-  { label: string; color: "warning" | "info" | "success" }
+  { labelEs: string; labelEn: string; color: "warning" | "info" | "success" }
 > = {
-  pending: { label: "Pendiente", color: "warning" },
-  partially_paid: { label: "Pago parcial", color: "info" },
-  paid: { label: "Pagada", color: "success" },
+  pending: { labelEs: "Pendiente", labelEn: "Pending", color: "warning" },
+  partially_paid: { labelEs: "Pago parcial", labelEn: "Partial payment", color: "info" },
+  paid: { labelEs: "Pagada", labelEn: "Paid", color: "success" },
 };
 
 export default function LiquidacionesPage() {
+  const { isEn, t } = useLanguage();
   const [weekStartMs, setWeekStartMs] = useState<number>(() => toMondayUtcMs());
   const [settlements, setSettlements] = useState<WeeklyDriverSettlementRow[]>([]);
   const [loading, setLoading] = useState(true);
@@ -151,14 +153,18 @@ export default function LiquidacionesPage() {
       setLoadError(
         formatFriendlyError(
           err,
-          "No pudimos cargar las liquidaciones de la semana seleccionada."
+          t(
+            "No pudimos cargar las liquidaciones de la semana seleccionada.",
+            "Could not load settlements for the selected week."
+          ),
+          isEn
         )
       );
       setSettlements([]);
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [isEn, t]);
 
   useEffect(() => {
     void loadWeek(weekStartMs);
@@ -180,7 +186,8 @@ export default function LiquidacionesPage() {
         amount: Number(payAmount),
         reference: payReference,
       },
-      payTarget.remaining
+      payTarget.remaining,
+      isEn
     );
     if (validationErr) {
       toast.error(validationErr);
@@ -202,10 +209,17 @@ export default function LiquidacionesPage() {
       });
 
       if (res.data.outcome === "unchanged") {
-        toast("Esta referencia ya estaba registrada previamente (idempotente).");
+        toast(
+          t(
+            "Esta referencia ya estaba registrada previamente (idempotente).",
+            "This reference was already recorded previously (idempotent)."
+          )
+        );
       } else {
         toast.success(
-          `Dispersión registrada (${res.data.settlementId} → ${res.data.status}).`
+          isEn
+            ? `Disbursement recorded (${res.data.settlementId} → ${res.data.status}).`
+            : `Dispersión registrada (${res.data.settlementId} → ${res.data.status}).`
         );
       }
       setPayTarget(null);
@@ -213,7 +227,11 @@ export default function LiquidacionesPage() {
     } catch (err: any) {
       setConfirmPayStep(false);
       toast.error(
-        formatFriendlyError(err, "No pudimos registrar el pago al conductor.")
+        formatFriendlyError(
+          err,
+          t("No pudimos registrar el pago al conductor.", "Could not record the driver payment."),
+          isEn
+        )
       );
       if (String(err?.code || "").includes("failed-precondition")) {
         await loadWeek(weekStartMs);
@@ -235,7 +253,11 @@ export default function LiquidacionesPage() {
       setHistoryData(res.data);
     } catch (err: any) {
       toast.error(
-        formatFriendlyError(err, "No pudimos consultar el historial del conductor.")
+        formatFriendlyError(
+          err,
+          t("No pudimos consultar el historial del conductor.", "Could not load the driver's history."),
+          isEn
+        )
       );
     } finally {
       setLoadingHistory(false);
@@ -245,48 +267,73 @@ export default function LiquidacionesPage() {
   const handleExportCsv = () => {
     if (settlements.length === 0) return;
     exportRowsToCsv(
-      `liquidaciones_conductores_${new Date(weekStartMs).toISOString().slice(0, 10)}.csv`,
-      [
-        "Settlement ID",
-        "Driver ID",
-        "Conductor",
-        "País",
-        "Viajes",
-        "Bruto",
-        "Comisión Lilo (30%)",
-        "Neto Conductor (70%)",
-        "Pagado",
-        "Pendiente",
-        "Estado",
-      ],
-      settlements.map((s) => [
-        s.settlementId,
-        s.driverId,
-        driverNames[s.driverId] || s.driverId,
-        s.countryId || "N/D",
-        s.tripCount,
-        s.gross.toFixed(2),
-        s.commission.toFixed(2),
-        s.net.toFixed(2),
-        s.paidAmount.toFixed(2),
-        s.remaining.toFixed(2),
-        SETTLEMENT_STATUS_CHIP[s.status]?.label || s.status,
-      ])
+      isEn
+        ? `driver_settlements_${new Date(weekStartMs).toISOString().slice(0, 10)}.csv`
+        : `liquidaciones_conductores_${new Date(weekStartMs).toISOString().slice(0, 10)}.csv`,
+      isEn
+        ? [
+            "Settlement ID",
+            "Driver ID",
+            "Driver",
+            "Country",
+            "Trips",
+            "Gross",
+            "Lilo Commission (30%)",
+            "Driver Net (70%)",
+            "Paid",
+            "Remaining",
+            "Status",
+          ]
+        : [
+            "Settlement ID",
+            "Driver ID",
+            "Conductor",
+            "País",
+            "Viajes",
+            "Bruto",
+            "Comisión Lilo (30%)",
+            "Neto Conductor (70%)",
+            "Pagado",
+            "Pendiente",
+            "Estado",
+          ],
+      settlements.map((s) => {
+        const chip = SETTLEMENT_STATUS_CHIP[s.status];
+        return [
+          s.settlementId,
+          s.driverId,
+          driverNames[s.driverId] || s.driverId,
+          s.countryId || t("N/D", "N/A"),
+          s.tripCount,
+          s.gross.toFixed(2),
+          s.commission.toFixed(2),
+          s.net.toFixed(2),
+          s.paidAmount.toFixed(2),
+          s.remaining.toFixed(2),
+          chip ? (isEn ? chip.labelEn : chip.labelEs) : s.status,
+        ];
+      })
     );
-    toast.success("CSV de liquidaciones exportado.");
+    toast.success(t("CSV de liquidaciones exportado.", "Settlements CSV exported."));
   };
 
   const currentMonday = toMondayUtcMs();
 
   return (
     <PageContainer
-      title="Liquidación Semanal de Conductores (70/30)"
-      description="Control de balance semanal y registro manual de dispersiones en efectivo o transferencia (CF-105.8 / CF-105.10)"
+      title={t("Liquidación Semanal de Conductores (70/30)", "Weekly Driver Settlements (70/30)")}
+      description={t(
+        "Control de balance semanal y registro manual de dispersiones en efectivo o transferencia (CF-105.8 / CF-105.10)",
+        "Weekly balance tracking and manual recording of cash or bank transfer disbursements (CF-105.8 / CF-105.10)"
+      )}
     >
       <Stack spacing={3}>
         <DashboardCard
-          title="Liquidación Semanal (Lunes 00:00 UTC)"
-          subtitle="Ordenado por mayor saldo pendiente. Reparto congelado por viaje (70% Conductor / 30% Lilo)."
+          title={t("Liquidación Semanal (Lunes 00:00 UTC)", "Weekly Settlement (Monday 00:00 UTC)")}
+          subtitle={t(
+            "Ordenado por mayor saldo pendiente. Reparto congelado por viaje (70% Conductor / 30% Lilo).",
+            "Sorted by highest remaining balance. Split frozen per trip (70% Driver / 30% Lilo)."
+          )}
           action={
             <Stack direction="row" spacing={1}>
               <Button
@@ -296,7 +343,7 @@ export default function LiquidacionesPage() {
                 disabled={settlements.length === 0}
                 onClick={handleExportCsv}
               >
-                Exportar CSV
+                {t("Exportar CSV", "Export CSV")}
               </Button>
               <Button
                 variant="contained"
@@ -305,7 +352,7 @@ export default function LiquidacionesPage() {
                 disabled={loading}
                 onClick={() => void loadWeek(weekStartMs)}
               >
-                Actualizar
+                {t("Actualizar", "Refresh")}
               </Button>
             </Stack>
           }
@@ -324,10 +371,10 @@ export default function LiquidacionesPage() {
                 startIcon={<IconChevronLeft size={16} />}
                 onClick={() => setWeekStartMs((w) => shiftWeekUtcMs(w, -1))}
               >
-                Semana anterior
+                {t("Semana anterior", "Previous week")}
               </Button>
               <Chip
-                label={formatUtcWeekRange(weekStartMs)}
+                label={formatUtcWeekRange(weekStartMs, isEn)}
                 color="primary"
                 variant="outlined"
                 sx={{ fontWeight: 700 }}
@@ -339,20 +386,20 @@ export default function LiquidacionesPage() {
                 disabled={weekStartMs >= currentMonday}
                 onClick={() => setWeekStartMs((w) => shiftWeekUtcMs(w, 1))}
               >
-                Siguiente
+                {t("Siguiente", "Next")}
               </Button>
               {weekStartMs !== currentMonday && (
                 <Button
                   size="small"
                   onClick={() => setWeekStartMs(currentMonday)}
                 >
-                  Ir a semana actual
+                  {t("Ir a semana actual", "Go to current week")}
                 </Button>
               )}
             </Stack>
 
             <Typography variant="caption" color="text.secondary">
-              Timestamp UTC enviado: <code>{weekStartMs}</code>
+              {t("Timestamp UTC enviado:", "UTC timestamp sent:")} <code>{weekStartMs}</code>
             </Typography>
           </Stack>
 
@@ -368,11 +415,14 @@ export default function LiquidacionesPage() {
             <Box textAlign="center" py={6}>
               <IconCurrencyDollar size={40} color="#94A3B8" />
               <Typography variant="subtitle1" fontWeight={600} sx={{ mt: 1 }}>
-                Sin viajes liquidables para esta semana
+                {t("Sin viajes liquidables para esta semana", "No settleable trips for this week")}
               </Typography>
               <Typography variant="body2" color="text.secondary">
-                No se encontraron viajes completados con saldo en tus países durante{" "}
-                {formatUtcWeekRange(weekStartMs)}.
+                {t(
+                  "No se encontraron viajes completados con saldo en tus países durante",
+                  "No completed trips with balances were found in your countries during"
+                )}{" "}
+                {formatUtcWeekRange(weekStartMs, isEn)}.
               </Typography>
             </Box>
           ) : (
@@ -380,16 +430,16 @@ export default function LiquidacionesPage() {
               <Table size="small">
                 <TableHead>
                   <TableRow sx={{ bgcolor: "grey.50" }}>
-                    <TableCell>Conductor</TableCell>
-                    <TableCell>País</TableCell>
-                    <TableCell align="center">Viajes</TableCell>
-                    <TableCell align="right">Bruto</TableCell>
-                    <TableCell align="right">Comisión (30%)</TableCell>
-                    <TableCell align="right">Neto (70%)</TableCell>
-                    <TableCell align="right">Pagado</TableCell>
-                    <TableCell align="right">Falta por Pagar</TableCell>
-                    <TableCell>Estado</TableCell>
-                    <TableCell align="right">Acciones</TableCell>
+                    <TableCell>{t("Conductor", "Driver")}</TableCell>
+                    <TableCell>{t("País", "Country")}</TableCell>
+                    <TableCell align="center">{t("Viajes", "Trips")}</TableCell>
+                    <TableCell align="right">{t("Bruto", "Gross")}</TableCell>
+                    <TableCell align="right">{t("Comisión (30%)", "Commission (30%)")}</TableCell>
+                    <TableCell align="right">{t("Neto (70%)", "Net (70%)")}</TableCell>
+                    <TableCell align="right">{t("Pagado", "Paid")}</TableCell>
+                    <TableCell align="right">{t("Falta por Pagar", "Remaining")}</TableCell>
+                    <TableCell>{t("Estado", "Status")}</TableCell>
+                    <TableCell align="right">{t("Acciones", "Actions")}</TableCell>
                   </TableRow>
                 </TableHead>
                 <TableBody>
@@ -412,7 +462,7 @@ export default function LiquidacionesPage() {
                         </TableCell>
                         <TableCell>
                           <Chip
-                            label={row.countryId ? row.countryId.toUpperCase() : "N/D"}
+                            label={row.countryId ? row.countryId.toUpperCase() : t("N/D", "N/A")}
                             size="small"
                             variant="outlined"
                           />
@@ -457,7 +507,7 @@ export default function LiquidacionesPage() {
                         </TableCell>
                         <TableCell>
                           <Chip
-                            label={chip.label}
+                            label={isEn ? chip.labelEn : chip.labelEs}
                             color={chip.color}
                             size="small"
                             variant="outlined"
@@ -471,7 +521,7 @@ export default function LiquidacionesPage() {
                               startIcon={<IconHistory size={14} />}
                               onClick={() => void openHistoryModal(row.driverId)}
                             >
-                              Historial
+                              {t("Historial", "History")}
                             </Button>
                             {row.remaining > 0 && (
                               <Button
@@ -480,7 +530,7 @@ export default function LiquidacionesPage() {
                                 startIcon={<IconCurrencyDollar size={14} />}
                                 onClick={() => openPayModal(row)}
                               >
-                                Registrar Pago
+                                {t("Registrar Pago", "Record Payment")}
                               </Button>
                             )}
                           </Stack>
@@ -502,11 +552,12 @@ export default function LiquidacionesPage() {
         maxWidth="sm"
         fullWidth
       >
-        <DialogTitle>Registrar Pago a Conductor</DialogTitle>
+        <DialogTitle>{t("Registrar Pago a Conductor", "Record Driver Payment")}</DialogTitle>
         <DialogContent>
           <Stack spacing={2} sx={{ mt: 1 }}>
             <Alert severity="info">
-              Liquidación: <strong>{payTarget?.settlementId}</strong> · Pendiente:{" "}
+              {t("Liquidación:", "Settlement:")} <strong>{payTarget?.settlementId}</strong> ·{" "}
+              {t("Pendiente:", "Remaining:")}{" "}
               <strong>
                 {payTarget
                   ? formatMoney(
@@ -516,14 +567,20 @@ export default function LiquidacionesPage() {
                     )
                   : ""}
               </strong>
-              . Pago manual en efectivo o transferencia (el servidor sella fecha y autor).
+              .{" "}
+              {t(
+                "Pago manual en efectivo o transferencia (el servidor sella fecha y autor).",
+                "Manual payment via cash or bank transfer (server stamps date and operator)."
+              )}
             </Alert>
 
             <FormControl fullWidth size="small">
-              <InputLabel id="pay-method-label">Método de Dispersión *</InputLabel>
+              <InputLabel id="pay-method-label">
+                {t("Método de Dispersión *", "Disbursement Method *")}
+              </InputLabel>
               <Select
                 labelId="pay-method-label"
-                label="Método de Dispersión *"
+                label={t("Método de Dispersión *", "Disbursement Method *")}
                 value={payMethod}
                 disabled={submittingPay}
                 onChange={(e) => {
@@ -531,8 +588,10 @@ export default function LiquidacionesPage() {
                   setConfirmPayStep(false);
                 }}
               >
-                <MenuItem value="transfer">Transferencia Bancaria</MenuItem>
-                <MenuItem value="cash">Efectivo en Caja</MenuItem>
+                <MenuItem value="transfer">
+                  {t("Transferencia Bancaria", "Bank Transfer")}
+                </MenuItem>
+                <MenuItem value="cash">{t("Efectivo en Caja", "Cash")}</MenuItem>
               </Select>
             </FormControl>
 
@@ -540,7 +599,11 @@ export default function LiquidacionesPage() {
               fullWidth
               size="small"
               type="number"
-              label={`Monto a pagar (${payTarget?.currency || "USD"}) *`}
+              label={
+                isEn
+                  ? `Amount to pay (${payTarget?.currency || "USD"}) *`
+                  : `Monto a pagar (${payTarget?.currency || "USD"}) *`
+              }
               inputProps={{ step: "0.01", min: "0.01", max: payTarget?.remaining }}
               value={payAmount}
               disabled={submittingPay}
@@ -553,9 +616,14 @@ export default function LiquidacionesPage() {
             <TextField
               fullWidth
               size="small"
-              label="Referencia del Pago (obligatoria, sin '/') *"
+              label={t(
+                "Referencia del Pago (obligatoria, sin '/') *",
+                "Payment Reference (required, no '/') *"
+              )}
               placeholder={
-                payMethod === "transfer" ? "Ej. ACH-99213" : "Ej. CAJA-8891"
+                payMethod === "transfer"
+                  ? t("Ej. ACH-99213", "E.g. ACH-99213")
+                  : t("Ej. CAJA-8891", "E.g. CASH-8891")
               }
               value={payReference}
               disabled={submittingPay}
@@ -563,17 +631,30 @@ export default function LiquidacionesPage() {
                 setPayReference(e.target.value);
                 setConfirmPayStep(false);
               }}
-              helperText="Obligatoria en efectivo y transferencia. No puede contener barra '/'."
+              helperText={t(
+                "Obligatoria en efectivo y transferencia. No puede contener barra '/'.",
+                "Required for both cash and transfer. Cannot contain '/'."
+              )}
             />
 
             {confirmPayStep && payTarget && (
               <Alert severity="warning">
-                <strong>Confirma antes de registrar:</strong> se abonará{" "}
-                <strong>
-                  {formatMoney(Number(payAmount), payTarget.currency)}
-                </strong>{" "}
-                vía <strong>{payMethod === "cash" ? "Efectivo" : "Transferencia"}</strong>{" "}
-                con referencia <strong>{payReference.trim()}</strong>.
+                {isEn ? (
+                  <>
+                    <strong>Confirm before recording:</strong>{" "}
+                    <strong>{formatMoney(Number(payAmount), payTarget.currency)}</strong>{" "}
+                    will be disbursed via{" "}
+                    <strong>{payMethod === "cash" ? "Cash" : "Bank Transfer"}</strong>{" "}
+                    with reference <strong>{payReference.trim()}</strong>.
+                  </>
+                ) : (
+                  <>
+                    <strong>Confirma antes de registrar:</strong> se abonará{" "}
+                    <strong>{formatMoney(Number(payAmount), payTarget.currency)}</strong>{" "}
+                    vía <strong>{payMethod === "cash" ? "Efectivo" : "Transferencia"}</strong>{" "}
+                    con referencia <strong>{payReference.trim()}</strong>.
+                  </>
+                )}
               </Alert>
             )}
           </Stack>
@@ -585,7 +666,7 @@ export default function LiquidacionesPage() {
               confirmPayStep ? setConfirmPayStep(false) : setPayTarget(null)
             }
           >
-            {confirmPayStep ? "Editar" : "Cancelar"}
+            {confirmPayStep ? t("Editar", "Edit") : t("Cancelar", "Cancel")}
           </Button>
           <Button
             variant="contained"
@@ -594,10 +675,10 @@ export default function LiquidacionesPage() {
             onClick={() => void handleSubmitPayment()}
           >
             {submittingPay
-              ? "Registrando..."
+              ? t("Registrando...", "Recording...")
               : confirmPayStep
-              ? "Confirmar Registro"
-              : "Revisar y Registrar"}
+              ? t("Confirmar Registro", "Confirm & Record")
+              : t("Revisar y Registrar", "Review & Record")}
           </Button>
         </DialogActions>
       </Dialog>
@@ -610,7 +691,7 @@ export default function LiquidacionesPage() {
         fullWidth
       >
         <DialogTitle>
-          Historial de Pagos del Conductor{" "}
+          {t("Historial de Pagos del Conductor", "Driver Payment History")}{" "}
           {historyDriverId && (
             <Typography component="span" variant="body2" color="text.secondary">
               ({driverNames[historyDriverId] || historyDriverId})
@@ -625,7 +706,10 @@ export default function LiquidacionesPage() {
             </Stack>
           ) : !historyData ? (
             <DialogContentText>
-              No fue posible cargar el historial del conductor.
+              {t(
+                "No fue posible cargar el historial del conductor.",
+                "Could not load driver payment history."
+              )}
             </DialogContentText>
           ) : (
             <Stack spacing={2} sx={{ mt: 1 }}>
@@ -634,7 +718,7 @@ export default function LiquidacionesPage() {
                   <Card elevation={0} sx={{ border: "1px solid", borderColor: "divider" }}>
                     <CardContent>
                       <Typography variant="caption" color="text.secondary" fontWeight={700}>
-                        NETO CONGELADO (LISTADO)
+                        {t("NETO CONGELADO (LISTADO)", "FROZEN NET (LISTED)")}
                       </Typography>
                       <Typography variant="h5" fontWeight={700}>
                         {formatMoney(
@@ -650,7 +734,7 @@ export default function LiquidacionesPage() {
                   <Card elevation={0} sx={{ border: "1px solid", borderColor: "divider" }}>
                     <CardContent>
                       <Typography variant="caption" color="text.secondary" fontWeight={700}>
-                        TOTAL PAGADO (LISTADO)
+                        {t("TOTAL PAGADO (LISTADO)", "TOTAL PAID (LISTED)")}
                       </Typography>
                       <Typography variant="h5" fontWeight={700} color="success.main">
                         {formatMoney(
@@ -665,74 +749,87 @@ export default function LiquidacionesPage() {
               </Grid>
 
               <Typography variant="caption" color="text.secondary">
-                Nota: Los totales anteriores se calculan únicamente sobre las semanas
-                listadas que ya registran al menos una dispersión.
+                {t(
+                  "Nota: Los totales anteriores se calculan únicamente sobre las semanas listadas que ya registran al menos una dispersión.",
+                  "Note: The totals above are calculated only over the listed weeks that already have at least one recorded disbursement."
+                )}
               </Typography>
 
               <Divider />
 
               {historyData.settlements.length === 0 ? (
                 <Typography variant="body2" color="text.secondary" align="center" py={3}>
-                  Este conductor aún no tiene semanas con pagos registrados.
+                  {t(
+                    "Este conductor aún no tiene semanas con pagos registrados.",
+                    "This driver has no weeks with recorded payments yet."
+                  )}
                 </Typography>
               ) : (
-                historyData.settlements.map((s) => (
-                  <Paper key={s.settlementId} variant="outlined" sx={{ p: 2 }}>
-                    <Stack
-                      direction="row"
-                      justifyContent="space-between"
-                      alignItems="center"
-                      sx={{ mb: 1 }}
-                    >
-                      <Box>
-                        <Typography variant="body2" fontWeight={700} fontFamily="monospace">
-                          {s.settlementId}
-                        </Typography>
-                        <Typography variant="caption" color="text.secondary">
-                          {formatUtcWeekRange(s.periodStart)}
-                        </Typography>
-                      </Box>
-                      <Stack direction="row" spacing={1} alignItems="center">
-                        <Typography variant="body2" fontWeight={700}>
-                          {formatMoney(
-                            s.paidAmount,
-                            historyData.totals.currency,
-                            historyData.totals.currencyDecimals
-                          )}{" "}
-                          /{" "}
-                          {formatMoney(
-                            s.net,
-                            historyData.totals.currency,
-                            historyData.totals.currencyDecimals
-                          )}
-                        </Typography>
-                        <Chip
-                          label={SETTLEMENT_STATUS_CHIP[s.status]?.label || s.status}
-                          color={SETTLEMENT_STATUS_CHIP[s.status]?.color || "default"}
-                          size="small"
-                          variant="outlined"
-                        />
+                historyData.settlements.map((s) => {
+                  const sChip = SETTLEMENT_STATUS_CHIP[s.status];
+                  return (
+                    <Paper key={s.settlementId} variant="outlined" sx={{ p: 2 }}>
+                      <Stack
+                        direction="row"
+                        justifyContent="space-between"
+                        alignItems="center"
+                        sx={{ mb: 1 }}
+                      >
+                        <Box>
+                          <Typography variant="body2" fontWeight={700} fontFamily="monospace">
+                            {s.settlementId}
+                          </Typography>
+                          <Typography variant="caption" color="text.secondary">
+                            {formatUtcWeekRange(s.periodStart, isEn)}
+                          </Typography>
+                        </Box>
+                        <Stack direction="row" spacing={1} alignItems="center">
+                          <Typography variant="body2" fontWeight={700}>
+                            {formatMoney(
+                              s.paidAmount,
+                              historyData.totals.currency,
+                              historyData.totals.currencyDecimals
+                            )}{" "}
+                            /{" "}
+                            {formatMoney(
+                              s.net,
+                              historyData.totals.currency,
+                              historyData.totals.currencyDecimals
+                            )}
+                          </Typography>
+                          <Chip
+                            label={sChip ? (isEn ? sChip.labelEn : sChip.labelEs) : s.status}
+                            color={sChip?.color || "default"}
+                            size="small"
+                            variant="outlined"
+                          />
+                        </Stack>
                       </Stack>
-                    </Stack>
 
-                    <Stack spacing={0.5}>
-                      {s.disbursements.map((d, idx) => (
-                        <Typography key={idx} variant="caption" color="text.secondary">
-                          • {formatEpochDateTime(d.paidAtMs)} —{" "}
-                          <strong>{d.method === "cash" ? "Efectivo" : "Transferencia"}</strong>{" "}
-                          · <strong>{formatMoney(d.amount, historyData.totals.currency)}</strong>{" "}
-                          · Ref: <code>{d.reference}</code> (Operador: {d.paidBy})
-                        </Typography>
-                      ))}
-                    </Stack>
-                  </Paper>
-                ))
+                      <Stack spacing={0.5}>
+                        {s.disbursements.map((d, idx) => (
+                          <Typography key={idx} variant="caption" color="text.secondary">
+                            • {formatEpochDateTime(d.paidAtMs, isEn)} —{" "}
+                            <strong>
+                              {d.method === "cash"
+                                ? t("Efectivo", "Cash")
+                                : t("Transferencia", "Bank Transfer")}
+                            </strong>{" "}
+                            · <strong>{formatMoney(d.amount, historyData.totals.currency)}</strong>{" "}
+                            · Ref: <code>{d.reference}</code> ({t("Operador:", "Operator:")}{" "}
+                            {d.paidBy})
+                          </Typography>
+                        ))}
+                      </Stack>
+                    </Paper>
+                  );
+                })
               )}
             </Stack>
           )}
         </DialogContent>
         <DialogActions>
-          <Button onClick={() => setHistoryDriverId(null)}>Cerrar</Button>
+          <Button onClick={() => setHistoryDriverId(null)}>{t("Cerrar", "Close")}</Button>
         </DialogActions>
       </Dialog>
     </PageContainer>

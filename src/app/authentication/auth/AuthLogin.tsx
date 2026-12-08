@@ -27,6 +27,7 @@ import {
   verifyPasswordResetCodeAndUpdatePasswordCallable,
 } from "@/utils/functions";
 import toast from "react-hot-toast";
+import { useLanguage } from "@/contexts/LanguageContext";
 
 import CustomTextField from "@/app/(DashboardLayout)/components/forms/theme-elements/CustomTextField";
 
@@ -37,6 +38,7 @@ interface loginType {
 }
 
 const AuthLogin = ({ title, subtitle, subtext }: loginType) => {
+  const { isEn, t } = useLanguage();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
@@ -59,14 +61,14 @@ const AuthLogin = ({ title, subtitle, subtext }: loginType) => {
     try {
       const res = await requestPasswordResetCodeCallable({ email: resetEmail });
       if (res.data.success) {
-        toast.success(res.data.message || "Código enviado. Revisa tu correo.");
+        toast.success(res.data.message || t("Código enviado. Revisa tu correo.", "Code sent. Check your email."));
         setResetStep(2);
       } else {
-        setResetError(res.data.message || "Error al solicitar código");
+        setResetError(res.data.message || t("Error al solicitar código", "Error requesting code"));
       }
     } catch (err: any) {
       console.error(err);
-      setResetError(err.message || "Ocurrió un error al enviar el código");
+      setResetError(err.message || t("Ocurrió un error al enviar el código", "An error occurred while sending the code"));
     } finally {
       setResetLoading(false);
     }
@@ -84,7 +86,7 @@ const AuthLogin = ({ title, subtitle, subtext }: loginType) => {
         newPassword: resetNewPassword,
       });
       if (res.data.success) {
-        toast.success("Contraseña actualizada con éxito.");
+        toast.success(t("Contraseña actualizada con éxito.", "Password updated successfully."));
         setResetOpen(false);
         // Reset states
         setResetStep(1);
@@ -92,11 +94,11 @@ const AuthLogin = ({ title, subtitle, subtext }: loginType) => {
         setResetCode("");
         setResetNewPassword("");
       } else {
-        setResetError(res.data.message || "Error al actualizar contraseña");
+        setResetError(res.data.message || t("Error al actualizar contraseña", "Error updating password"));
       }
     } catch (err: any) {
       console.error(err);
-      setResetError(err.message || "Código inválido o contraseña débil");
+      setResetError(err.message || t("Código inválido o contraseña débil", "Invalid code or weak password"));
     } finally {
       setResetLoading(false);
     }
@@ -121,10 +123,10 @@ const AuthLogin = ({ title, subtitle, subtext }: loginType) => {
         router.push("/");
       } else {
         await logout();
-        setError("Acceso denegado: Rol no autorizado.");
+        setError(t("Acceso denegado: Rol no autorizado.", "Access denied: Unauthorized role."));
       }
     } catch (err: any) {
-      setError(err.message || "Error al iniciar sesión");
+      setError(err.message || t("Error al iniciar sesión", "Error signing in"));
     }
   };
 
@@ -139,11 +141,11 @@ const AuthLogin = ({ title, subtitle, subtext }: loginType) => {
         router.push("/");
       } else {
         await logout();
-        setError("Acceso denegado: Rol no autorizado.");
+        setError(t("Acceso denegado: Rol no autorizado.", "Access denied: Unauthorized role."));
       }
     } catch (err: any) {
       if (err.code !== 'auth/popup-closed-by-user') {
-        setError(err.message || "Error al iniciar sesión con Google");
+        setError(err.message || t("Error al iniciar sesión con Google", "Error signing in with Google"));
       }
     }
   };
@@ -168,7 +170,7 @@ const AuthLogin = ({ title, subtitle, subtext }: loginType) => {
               htmlFor="email"
               mb="5px"
             >
-              Correo
+              {t("Correo", "Email")}
             </Typography>
             <CustomTextField
               id="email"
@@ -177,7 +179,7 @@ const AuthLogin = ({ title, subtitle, subtext }: loginType) => {
               fullWidth
               value={email}
               onChange={(e: React.ChangeEvent<HTMLInputElement>) => setEmail(e.target.value)}
-              placeholder="Correo"
+              placeholder={t("Correo", "Email")}
             />
           </Box>
           <Box mt="25px">
@@ -188,7 +190,7 @@ const AuthLogin = ({ title, subtitle, subtext }: loginType) => {
               htmlFor="password"
               mb="5px"
             >
-              Contraseña
+              {t("Contraseña", "Password")}
             </Typography>
             <CustomTextField
               id="password"
@@ -198,7 +200,7 @@ const AuthLogin = ({ title, subtitle, subtext }: loginType) => {
               fullWidth
               value={password}
               onChange={(e: React.ChangeEvent<HTMLInputElement>) => setPassword(e.target.value)}
-              placeholder="Contraseña"
+              placeholder={t("Contraseña", "Password")}
             />
           </Box>
           <Stack
@@ -210,7 +212,7 @@ const AuthLogin = ({ title, subtitle, subtext }: loginType) => {
             <FormGroup>
               <FormControlLabel
                 control={<Checkbox defaultChecked />}
-                label="Recordar este dispositivo"
+                label={t("Recordar este dispositivo", "Remember this device")}
               />
             </FormGroup>
             <Typography
@@ -223,7 +225,7 @@ const AuthLogin = ({ title, subtitle, subtext }: loginType) => {
                 '&:hover': { textDecoration: 'underline' }
               }}
             >
-              ¿Olvidaste tu contraseña?
+              {t("¿Olvidaste tu contraseña?", "Forgot password?")}
             </Typography>
           </Stack>
         </Stack>
@@ -235,7 +237,7 @@ const AuthLogin = ({ title, subtitle, subtext }: loginType) => {
             fullWidth
             type="submit"
           >
-            Iniciar Sesión
+            {t("Iniciar Sesión", "Sign In")}
           </Button>
           {error && <Typography color="error" sx={{ mt: 1 }}>{error}</Typography>}
         </Box>
@@ -244,7 +246,7 @@ const AuthLogin = ({ title, subtitle, subtext }: loginType) => {
       <Box sx={{ my: 3, display: 'flex', alignItems: 'center' }}>
         <Divider sx={{ flexGrow: 1 }} />
         <Typography variant="body2" sx={{ mx: 2, color: 'text.secondary' }}>
-          o
+          {t("o", "or")}
         </Typography>
         <Divider sx={{ flexGrow: 1 }} />
       </Box>
@@ -265,20 +267,23 @@ const AuthLogin = ({ title, subtitle, subtext }: loginType) => {
           }
         }}
       >
-        Iniciar Sesión con Google
+        {t("Iniciar Sesión con Google", "Sign in with Google")}
       </Button>
 
       <Dialog open={resetOpen} onClose={() => !resetLoading && setResetOpen(false)} maxWidth="xs" fullWidth>
-        <DialogTitle>Recuperar Contraseña</DialogTitle>
+        <DialogTitle>{t("Recuperar Contraseña", "Reset Password")}</DialogTitle>
         <DialogContent>
           {resetStep === 1 ? (
             <Box component="form" onSubmit={handleRequestResetCode} sx={{ mt: 1 }}>
               <DialogContentText sx={{ mb: 2 }}>
-                Ingresa tu dirección de correo electrónico para recibir un código de verificación de 6 dígitos.
+                {t(
+                  "Ingresa tu dirección de correo electrónico para recibir un código de verificación de 6 dígitos.",
+                  "Enter your email address to receive a 6-digit verification code."
+                )}
               </DialogContentText>
               <TextField
                 autoFocus
-                label="Correo Electrónico"
+                label={t("Correo Electrónico", "Email Address")}
                 type="email"
                 fullWidth
                 variant="outlined"
@@ -290,20 +295,26 @@ const AuthLogin = ({ title, subtitle, subtext }: loginType) => {
               />
               {resetError && <Typography color="error" variant="body2" sx={{ mt: 1 }}>{resetError}</Typography>}
               <DialogActions sx={{ px: 0, mt: 2 }}>
-                <Button onClick={() => setResetOpen(false)} disabled={resetLoading}>Cancelar</Button>
+                <Button onClick={() => setResetOpen(false)} disabled={resetLoading}>
+                  {t("Cancelar", "Cancel")}
+                </Button>
                 <Button type="submit" variant="contained" color="primary" disabled={resetLoading}>
-                  {resetLoading ? <CircularProgress size={24} color="inherit" /> : "Enviar Código"}
+                  {resetLoading ? <CircularProgress size={24} color="inherit" /> : t("Enviar Código", "Send Code")}
                 </Button>
               </DialogActions>
             </Box>
           ) : (
             <Box component="form" onSubmit={handleVerifyResetAndChange} sx={{ mt: 1 }}>
               <DialogContentText sx={{ mb: 2 }}>
-                Hemos enviado un código a <strong>{resetEmail}</strong>. Ingrésalo a continuación junto con tu nueva contraseña.
+                {isEn ? (
+                  <>We have sent a code to <strong>{resetEmail}</strong>. Enter it below along with your new password.</>
+                ) : (
+                  <>Hemos enviado un código a <strong>{resetEmail}</strong>. Ingrésalo a continuación junto con tu nueva contraseña.</>
+                )}
               </DialogContentText>
               <TextField
                 autoFocus
-                label="Código de 6 dígitos"
+                label={t("Código de 6 dígitos", "6-digit code")}
                 fullWidth
                 variant="outlined"
                 value={resetCode}
@@ -314,7 +325,7 @@ const AuthLogin = ({ title, subtitle, subtext }: loginType) => {
                 sx={{ mb: 2 }}
               />
               <TextField
-                label="Nueva Contraseña"
+                label={t("Nueva Contraseña", "New Password")}
                 type="password"
                 fullWidth
                 variant="outlined"
@@ -325,9 +336,11 @@ const AuthLogin = ({ title, subtitle, subtext }: loginType) => {
               />
               {resetError && <Typography color="error" variant="body2" sx={{ mt: 1 }}>{resetError}</Typography>}
               <DialogActions sx={{ px: 0, mt: 2 }}>
-                <Button onClick={() => setResetStep(1)} disabled={resetLoading}>Atrás</Button>
+                <Button onClick={() => setResetStep(1)} disabled={resetLoading}>
+                  {t("Atrás", "Back")}
+                </Button>
                 <Button type="submit" variant="contained" color="primary" disabled={resetLoading}>
-                  {resetLoading ? <CircularProgress size={24} color="inherit" /> : "Cambiar Contraseña"}
+                  {resetLoading ? <CircularProgress size={24} color="inherit" /> : t("Cambiar Contraseña", "Change Password")}
                 </Button>
               </DialogActions>
             </Box>

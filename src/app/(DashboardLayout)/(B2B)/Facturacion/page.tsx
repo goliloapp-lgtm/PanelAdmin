@@ -49,24 +49,36 @@ import {
   PlatformDebtSummary,
 } from "@/utils/functions";
 import { formatFriendlyError } from "@/utils/friendlyError";
+import { useLanguage } from "@/contexts/LanguageContext";
 import {
   exportRowsToCsv,
   formatEpochDate,
   formatMoney,
 } from "@/utils/settlementUtils";
 
+const PAYMENT_CONDITION_LABELS: Record<string, { es: string; en: string }> = {
+  cash: { es: "Efectivo", en: "Cash" },
+  transfer: { es: "Transferencia Bancaria", en: "Bank Transfer" },
+  card: { es: "Tarjeta", en: "Card" },
+  credit_15: { es: "Crédito 15 días", en: "Net 15 days" },
+  credit15: { es: "Crédito 15 días", en: "Net 15 days" },
+  credit_30: { es: "Crédito 30 días", en: "Net 30 days" },
+  credit30: { es: "Crédito 30 días", en: "Net 30 days" },
+};
+
 const STATUS_CHIP_PROPS: Record<
   B2BInvoicePaymentStatus,
-  { label: string; color: "warning" | "error" | "info" | "success" | "default" }
+  { labelEs: string; labelEn: string; color: "warning" | "error" | "info" | "success" | "default" }
 > = {
-  pending: { label: "Pendiente", color: "warning" },
-  overdue: { label: "Vencida", color: "error" },
-  partially_paid: { label: "Pago parcial", color: "info" },
-  paid: { label: "Pagada", color: "success" },
-  anulled: { label: "Anulada", color: "default" },
+  pending: { labelEs: "Pendiente", labelEn: "Pending", color: "warning" },
+  overdue: { labelEs: "Vencida", labelEn: "Overdue", color: "error" },
+  partially_paid: { labelEs: "Pago parcial", labelEn: "Partial payment", color: "info" },
+  paid: { labelEs: "Pagada", labelEn: "Paid", color: "success" },
+  anulled: { labelEs: "Anulada", labelEn: "Voided", color: "default" },
 };
 
 function FacturacionContent() {
+  const { isEn, t } = useLanguage();
   const searchParams = useSearchParams();
   const initialCompanyId = searchParams.get("companyId") || "";
 
@@ -92,7 +104,10 @@ function FacturacionContent() {
         if (cancelled) return;
         if (operatingCountries.length === 0) {
           setScopeNotice(
-            "Tu cuenta no declara países de operación (countryIds). Solicita a un Super Administrador asignarlos."
+            t(
+              "Tu cuenta no declara países de operación (countryIds). Solicita a un Super Administrador asignarlos.",
+              "Your account does not declare operating countries (countryIds). Ask a Super Admin to assign them."
+            )
           );
           setLoadingCompanies(false);
           return;
@@ -110,14 +125,26 @@ function FacturacionContent() {
           },
           (err) => {
             setLoadingCompanies(false);
-            toast.error(formatFriendlyError(err, "Error cargando empresas B2B."));
+            toast.error(
+              formatFriendlyError(
+                err,
+                t("Error cargando empresas B2B.", "Error loading B2B companies."),
+                isEn
+              )
+            );
           }
         );
       })
       .catch((err) => {
         if (!cancelled) {
           setLoadingCompanies(false);
-          toast.error(formatFriendlyError(err, "Error resolviendo alcance por país."));
+          toast.error(
+            formatFriendlyError(
+              err,
+              t("Error resolviendo alcance por país.", "Error resolving country scope."),
+              isEn
+            )
+          );
         }
       });
 
@@ -125,7 +152,7 @@ function FacturacionContent() {
       cancelled = true;
       if (unsubscribe) unsubscribe();
     };
-  }, []);
+  }, [isEn, t]);
 
   const loadCompanyInvoices = useCallback(async (companyId: string) => {
     if (!companyId) {
@@ -146,7 +173,11 @@ function FacturacionContent() {
     } catch (err: any) {
       const msg = formatFriendlyError(
         err,
-        "No pudimos consultar las facturas de la empresa."
+        t(
+          "No pudimos consultar las facturas de la empresa.",
+          "Could not load the company's invoices."
+        ),
+        isEn
       );
       setInvoicesError(msg);
       setInvoices([]);
@@ -154,7 +185,7 @@ function FacturacionContent() {
     } finally {
       setLoadingInvoices(false);
     }
-  }, []);
+  }, [isEn, t]);
 
   useEffect(() => {
     if (selectedCompanyId) {
@@ -190,69 +221,102 @@ function FacturacionContent() {
   const handleCopyRef = async (ref: string) => {
     try {
       await navigator.clipboard.writeText(ref);
-      toast.success(`Referencia ${ref} copiada.`);
+      toast.success(isEn ? `Reference ${ref} copied.` : `Referencia ${ref} copiada.`);
     } catch {
-      toast.error("No pudimos copiar al portapapeles.");
+      toast.error(t("No pudimos copiar al portapapeles.", "Could not copy to clipboard."));
     }
   };
 
   const handleExportCsv = () => {
     if (invoices.length === 0) return;
-    const companySlug = (selectedCompany?.tradeName || selectedCompanyId || "empresa")
+    const companySlug = (selectedCompany?.tradeName || selectedCompanyId || (isEn ? "company" : "empresa"))
       .replace(/[^a-zA-Z0-9_-]/g, "_")
       .toLowerCase();
     exportRowsToCsv(
-      `facturas_${companySlug}.csv`,
-      [
-        "Referencia",
-        "Centro de Costo",
-        "Inicio Periodo",
-        "Fin Periodo",
-        "Emision",
-        "Vencimiento",
-        "Moneda",
-        "Total",
-        "Pagado",
-        "Saldo",
-        "Estado Documento",
-        "Estado Pago",
-        "Link Vivo",
-      ],
+      isEn ? `invoices_${companySlug}.csv` : `facturas_${companySlug}.csv`,
+      isEn
+        ? [
+            "Reference",
+            "Cost Center",
+            "Period Start",
+            "Period End",
+            "Issued",
+            "Due Date",
+            "Currency",
+            "Total",
+            "Paid",
+            "Balance",
+            "Document State",
+            "Payment Status",
+            "Live Link",
+          ]
+        : [
+            "Referencia",
+            "Centro de Costo",
+            "Inicio Periodo",
+            "Fin Periodo",
+            "Emision",
+            "Vencimiento",
+            "Moneda",
+            "Total",
+            "Pagado",
+            "Saldo",
+            "Estado Documento",
+            "Estado Pago",
+            "Link Vivo",
+          ],
       invoices.map((inv) => {
         const saldo = Math.max(0, Number(inv.total || 0) - Number(inv.paidAmount || 0));
+        const chip = STATUS_CHIP_PROPS[inv.status];
         return [
           inv.reference,
           inv.costCentreName,
-          formatEpochDate(inv.periodStart),
-          formatEpochDate(inv.periodEnd),
-          formatEpochDate(inv.issuedAtMs),
-          formatEpochDate(inv.dueAtMs),
+          formatEpochDate(inv.periodStart, isEn),
+          formatEpochDate(inv.periodEnd, isEn),
+          formatEpochDate(inv.issuedAtMs, isEn),
+          formatEpochDate(inv.dueAtMs, isEn),
           inv.currency,
           inv.total.toFixed(2),
           inv.paidAmount.toFixed(2),
           saldo.toFixed(2),
           inv.state,
-          STATUS_CHIP_PROPS[inv.status]?.label || inv.status,
-          inv.hasLiveLink ? "Sí" : "No",
+          chip ? (isEn ? chip.labelEn : chip.labelEs) : inv.status,
+          inv.hasLiveLink ? t("Sí", "Yes") : t("No", "No"),
         ];
       })
     );
-    toast.success("CSV de facturas descargado.");
+    toast.success(t("CSV de facturas descargado.", "Invoices CSV downloaded."));
   };
 
   const currency = outstanding?.currency || "USD";
   const decimals = outstanding?.currencyDecimals ?? 2;
+  const paymentCondInfo = selectedCompany
+    ? PAYMENT_CONDITION_LABELS[selectedCompany.paymentCondition]
+    : undefined;
+  const paymentConditionLabel = selectedCompany
+    ? paymentCondInfo
+      ? isEn
+        ? paymentCondInfo.en
+        : paymentCondInfo.es
+      : selectedCompany.paymentCondition
+    : "";
 
   return (
     <PageContainer
-      title="Facturación y Deuda B2B"
-      description="Consulta de facturas por centro de costo y deuda acumulada por empresa (CF-105.10)"
+      title={t("Facturación y Deuda B2B", "B2B Billing & Debt")}
+      description={t(
+        "Consulta de facturas por centro de costo y deuda acumulada por empresa (CF-105.10)",
+        "Invoice lookup by cost center and accumulated debt per company (CF-105.10)"
+      )}
     >
       <Stack spacing={3}>
         {/* Header & Selector */}
         <DashboardCard
-          title="Facturación y Deuda por Empresa"
-          subtitle="Una factura por centro de costo y período cerrado. Pagar salda deuda; el techo se reinicia al cierre."
+          title={t("Facturación y Deuda por Empresa", "Billing & Debt by Company")}
+          subtitle={t(
+            "Una factura por centro de costo y período cerrado. Pagar salda deuda; el techo se reinicia al cierre.",
+            "One invoice per cost center and closed period. Paying settles debt; the cap resets at period close."
+          )}
           action={
             <Stack direction="row" spacing={1}>
               <Button
@@ -262,7 +326,7 @@ function FacturacionContent() {
                 disabled={invoices.length === 0}
                 onClick={handleExportCsv}
               >
-                Exportar CSV
+                {t("Exportar CSV", "Export CSV")}
               </Button>
               <Button
                 variant="contained"
@@ -271,7 +335,7 @@ function FacturacionContent() {
                 disabled={!selectedCompanyId || loadingInvoices}
                 onClick={() => void loadCompanyInvoices(selectedCompanyId)}
               >
-                Actualizar
+                {t("Actualizar", "Refresh")}
               </Button>
             </Stack>
           }
@@ -283,11 +347,11 @@ function FacturacionContent() {
               <Grid size={{ xs: 12, md: 6 }}>
                 <FormControl fullWidth size="small" disabled={loadingCompanies}>
                   <InputLabel id="facturacion-company-select">
-                    Empresa Corporativa B2B
+                    {t("Empresa Corporativa B2B", "B2B Corporate Company")}
                   </InputLabel>
                   <Select
                     labelId="facturacion-company-select"
-                    label="Empresa Corporativa B2B"
+                    label={t("Empresa Corporativa B2B", "B2B Corporate Company")}
                     value={selectedCompanyId}
                     onChange={(e) => setSelectedCompanyId(e.target.value)}
                   >
@@ -302,8 +366,10 @@ function FacturacionContent() {
               <Grid size={{ xs: 12, md: 6 }}>
                 {selectedCompany && (
                   <Typography variant="body2" color="text.secondary">
-                    Razón social: <strong>{selectedCompany.legalName}</strong> · Condición:{" "}
-                    <strong>{selectedCompany.paymentCondition}</strong>
+                    {t("Razón social:", "Legal name:")}{" "}
+                    <strong>{selectedCompany.legalName}</strong> ·{" "}
+                    {t("Condición:", "Payment terms:")}{" "}
+                    <strong>{paymentConditionLabel}</strong>
                   </Typography>
                 )}
               </Grid>
@@ -332,13 +398,13 @@ function FacturacionContent() {
                       <Card elevation={0} sx={{ border: "1px solid", borderColor: "divider" }}>
                         <CardContent>
                           <Typography variant="caption" color="text.secondary" fontWeight={700}>
-                            DEUDA TOTAL PENDIENTE
+                            {t("DEUDA TOTAL PENDIENTE", "TOTAL OUTSTANDING DEBT")}
                           </Typography>
                           <Typography variant="h4" fontWeight={700} sx={{ my: 0.5 }}>
                             {formatMoney(outstanding.total, currency, decimals)}
                           </Typography>
                           <Typography variant="caption" color="text.secondary">
-                            Descuenta abonos aprobados
+                            {t("Descuenta abonos aprobados", "Net of approved payments")}
                           </Typography>
                         </CardContent>
                       </Card>
@@ -357,7 +423,7 @@ function FacturacionContent() {
                       >
                         <CardContent>
                           <Typography variant="caption" color="text.secondary" fontWeight={700}>
-                            SALDO VENCIDO
+                            {t("SALDO VENCIDO", "OVERDUE BALANCE")}
                           </Typography>
                           <Typography
                             variant="h4"
@@ -372,8 +438,8 @@ function FacturacionContent() {
                           <Typography variant="caption" color="text.secondary">
                             {outstanding.overdueCount}{" "}
                             {outstanding.overdueCount === 1
-                              ? "factura vencida"
-                              : "facturas vencidas"}
+                              ? t("factura vencida", "overdue invoice")
+                              : t("facturas vencidas", "overdue invoices")}
                           </Typography>
                         </CardContent>
                       </Card>
@@ -383,7 +449,7 @@ function FacturacionContent() {
                       <Card elevation={0} sx={{ border: "1px solid", borderColor: "divider" }}>
                         <CardContent>
                           <Typography variant="caption" color="text.secondary" fontWeight={700}>
-                            PENDIENTE EN PLAZO
+                            {t("PENDIENTE EN PLAZO", "CURRENT PENDING")}
                           </Typography>
                           <Typography
                             variant="h4"
@@ -396,8 +462,8 @@ function FacturacionContent() {
                           <Typography variant="caption" color="text.secondary">
                             {outstanding.pendingCount}{" "}
                             {outstanding.pendingCount === 1
-                              ? "factura vigente"
-                              : "facturas vigentes"}
+                              ? t("factura vigente", "current invoice")
+                              : t("facturas vigentes", "current invoices")}
                           </Typography>
                         </CardContent>
                       </Card>
@@ -407,13 +473,13 @@ function FacturacionContent() {
                       <Card elevation={0} sx={{ border: "1px solid", borderColor: "divider" }}>
                         <CardContent>
                           <Typography variant="caption" color="text.secondary" fontWeight={700}>
-                            FACTURAS LISTADAS
+                            {t("FACTURAS LISTADAS", "LISTED INVOICES")}
                           </Typography>
                           <Typography variant="h4" fontWeight={700} sx={{ my: 0.5 }}>
                             {outstanding.invoiceCount}
                           </Typography>
                           <Typography variant="caption" color="text.secondary">
-                            Sobre las filas devueltas
+                            {t("Sobre las filas devueltas", "Based on returned rows")}
                           </Typography>
                         </CardContent>
                       </Card>
@@ -424,14 +490,17 @@ function FacturacionContent() {
         )}
 
         {/* Tabla de facturas */}
-        <DashboardCard title="Detalle de Facturas Emitidas">
+        <DashboardCard title={t("Detalle de Facturas Emitidas", "Issued Invoices Details")}>
           {invoicesError ? (
             <Alert severity="error" icon={<IconAlertTriangle size={20} />}>
               {invoicesError}
             </Alert>
           ) : !selectedCompanyId ? (
             <Typography variant="body2" color="text.secondary">
-              Selecciona una empresa para consultar sus facturas y deuda.
+              {t(
+                "Selecciona una empresa para consultar sus facturas y deuda.",
+                "Select a company to view its invoices and debt."
+              )}
             </Typography>
           ) : loadingInvoices ? (
             <Stack spacing={1}>
@@ -443,29 +512,37 @@ function FacturacionContent() {
             <Box textAlign="center" py={5}>
               <IconFileInvoice size={40} color="#94A3B8" />
               <Typography variant="subtitle1" fontWeight={600} sx={{ mt: 1 }}>
-                Esta empresa no registra facturas emitidas
+                {t(
+                  "Esta empresa no registra facturas emitidas",
+                  "This company has no issued invoices"
+                )}
               </Typography>
               <Typography variant="body2" color="text.secondary">
-                Las facturas nacen automáticamente al cerrar cada período por centro de costo.
+                {t(
+                  "Las facturas nacen automáticamente al cerrar cada período por centro de costo.",
+                  "Invoices are automatically generated when each cost center period closes."
+                )}
               </Typography>
             </Box>
           ) : (
             <Stack spacing={2}>
               {invoices.length >= 100 && (
                 <Alert severity="info">
-                  Se muestran las 100 facturas más recientes y priorizadas (límite actual de
-                  consulta D12).
+                  {t(
+                    "Se muestran las 100 facturas más recientes y priorizadas (límite actual de consulta D12).",
+                    "Showing the 100 most recent prioritized invoices (current D12 query limit)."
+                  )}
                 </Alert>
               )}
 
               <Stack direction="row" spacing={1} flexWrap="wrap" useFlexGap>
                 {(
                   [
-                    { key: "all", label: `Todas (${invoiceCounts.all})` },
-                    { key: "open", label: `Por pagar (${invoiceCounts.open})` },
-                    { key: "overdue", label: `Vencidas (${invoiceCounts.overdue})` },
-                    { key: "paid", label: `Pagadas (${invoiceCounts.paid})` },
-                    { key: "anulled", label: `Anuladas (${invoiceCounts.anulled})` },
+                    { key: "all", label: isEn ? `All (${invoiceCounts.all})` : `Todas (${invoiceCounts.all})` },
+                    { key: "open", label: isEn ? `Unpaid (${invoiceCounts.open})` : `Por pagar (${invoiceCounts.open})` },
+                    { key: "overdue", label: isEn ? `Overdue (${invoiceCounts.overdue})` : `Vencidas (${invoiceCounts.overdue})` },
+                    { key: "paid", label: isEn ? `Paid (${invoiceCounts.paid})` : `Pagadas (${invoiceCounts.paid})` },
+                    { key: "anulled", label: isEn ? `Voided (${invoiceCounts.anulled})` : `Anuladas (${invoiceCounts.anulled})` },
                   ] as const
                 ).map((tab) => (
                   <Chip
@@ -482,7 +559,10 @@ function FacturacionContent() {
               {filteredInvoices.length === 0 ? (
                 <Box textAlign="center" py={4}>
                   <Typography variant="body2" color="text.secondary">
-                    No hay facturas en el estado seleccionado.
+                    {t(
+                      "No hay facturas en el estado seleccionado.",
+                      "No invoices in the selected status."
+                    )}
                   </Typography>
                 </Box>
               ) : (
@@ -490,15 +570,15 @@ function FacturacionContent() {
                   <Table size="small">
                     <TableHead>
                       <TableRow sx={{ bgcolor: "grey.50" }}>
-                        <TableCell>Referencia</TableCell>
-                        <TableCell>Centro de Costo</TableCell>
-                        <TableCell>Período</TableCell>
-                        <TableCell>Vencimiento</TableCell>
-                        <TableCell align="right">Total</TableCell>
-                        <TableCell align="right">Pagado</TableCell>
-                        <TableCell align="right">Saldo</TableCell>
-                        <TableCell>Estado</TableCell>
-                        <TableCell align="center">Link n1co</TableCell>
+                        <TableCell>{t("Referencia", "Reference")}</TableCell>
+                        <TableCell>{t("Centro de Costo", "Cost Center")}</TableCell>
+                        <TableCell>{t("Período", "Period")}</TableCell>
+                        <TableCell>{t("Vencimiento", "Due Date")}</TableCell>
+                        <TableCell align="right">{t("Total", "Total")}</TableCell>
+                        <TableCell align="right">{t("Pagado", "Paid")}</TableCell>
+                        <TableCell align="right">{t("Saldo", "Balance")}</TableCell>
+                        <TableCell>{t("Estado", "Status")}</TableCell>
+                        <TableCell align="center">{t("Link n1co", "n1co Link")}</TableCell>
                       </TableRow>
                     </TableHead>
                     <TableBody>
@@ -515,7 +595,7 @@ function FacturacionContent() {
                                 <Typography variant="body2" fontFamily="monospace" fontWeight={600}>
                                   {inv.reference}
                                 </Typography>
-                                <Tooltip title="Copiar referencia">
+                                <Tooltip title={t("Copiar referencia", "Copy reference")}>
                                   <Button
                                     size="small"
                                     sx={{ minWidth: 28, p: 0.5 }}
@@ -528,9 +608,9 @@ function FacturacionContent() {
                             </TableCell>
                             <TableCell>{inv.costCentreName}</TableCell>
                             <TableCell>
-                              {formatEpochDate(inv.periodStart)} – {formatEpochDate(inv.periodEnd)}
+                              {formatEpochDate(inv.periodStart, isEn)} – {formatEpochDate(inv.periodEnd, isEn)}
                             </TableCell>
-                            <TableCell>{formatEpochDate(inv.dueAtMs)}</TableCell>
+                            <TableCell>{formatEpochDate(inv.dueAtMs, isEn)}</TableCell>
                             <TableCell align="right">
                               {formatMoney(inv.total, inv.currency)}
                             </TableCell>
@@ -546,7 +626,7 @@ function FacturacionContent() {
                             </TableCell>
                             <TableCell>
                               <Chip
-                                label={chip.label}
+                                label={isEn ? chip.labelEn : chip.labelEs}
                                 color={chip.color}
                                 size="small"
                                 variant="outlined"
@@ -556,7 +636,7 @@ function FacturacionContent() {
                               {inv.hasLiveLink ? (
                                 <Chip
                                   icon={<IconLink size={13} />}
-                                  label="Activo"
+                                  label={t("Activo", "Active")}
                                   size="small"
                                   color="info"
                                   variant="outlined"
@@ -582,15 +662,21 @@ function FacturacionContent() {
   );
 }
 
+function FacturacionFallback() {
+  const { t } = useLanguage();
+  return (
+    <PageContainer
+      title={t("Facturación B2B", "B2B Billing")}
+      description={t("Cargando...", "Loading...")}
+    >
+      <Skeleton variant="rectangular" height={240} />
+    </PageContainer>
+  );
+}
+
 export default function FacturacionPage() {
   return (
-    <Suspense
-      fallback={
-        <PageContainer title="Facturación B2B" description="Cargando...">
-          <Skeleton variant="rectangular" height={240} />
-        </PageContainer>
-      }
-    >
+    <Suspense fallback={<FacturacionFallback />}>
       <FacturacionContent />
     </Suspense>
   );

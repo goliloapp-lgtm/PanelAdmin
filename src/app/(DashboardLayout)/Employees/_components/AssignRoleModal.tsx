@@ -1,3 +1,5 @@
+'use client';
+
 import React, { useState, useEffect } from "react";
 import {
   Dialog,
@@ -20,6 +22,7 @@ import { getFirestore, collection, getDocs } from "firebase/firestore";
 import { firebaseApp } from "@/utils/firebase";
 import { queryScopedCollection } from "@/utils/adminCheck";
 import toast from "react-hot-toast";
+import { useLanguage } from "@/contexts/LanguageContext";
 
 interface AssignRoleModalProps {
   open: boolean;
@@ -47,12 +50,29 @@ const AssignRoleModal: React.FC<AssignRoleModalProps> = ({
   onClose,
   onUpdate,
 }) => {
+  const { t } = useLanguage();
   const [users, setUsers] = useState<UserOption[]>([]);
   const [selectedUser, setSelectedUser] = useState<UserOption | null>(null);
   const [selectedRoleId, setSelectedRoleId] = useState<string>("");
   const [roles, setRoles] = useState<RoleDoc[]>([]);
   const [loading, setLoading] = useState(false);
   const [saving, setSaving] = useState(false);
+
+  const getRoleLabel = (r: RoleDoc) => {
+    const key = (r.id || r.name || "").toLowerCase();
+    if (key === "admin") return "ADMIN";
+    if (key === "operaciones") return t("OPERACIONES", "OPERATIONS");
+    if (key === "atencion_cliente") return t("ATENCIÓN AL CLIENTE", "CUSTOMER SUPPORT");
+    return r.name.toUpperCase();
+  };
+
+  const getRoleDescription = (r: RoleDoc) => {
+    const key = (r.id || r.name || "").toLowerCase();
+    if (key === "admin") return t("Administrador General", "General Administrator");
+    if (key === "operaciones") return t("Operaciones y Despacho", "Operations & Dispatch");
+    if (key === "atencion_cliente") return t("Atención al Cliente", "Customer Support");
+    return r.description;
+  };
 
   useEffect(() => {
     if (open) {
@@ -117,7 +137,12 @@ const AssignRoleModal: React.FC<AssignRoleModalProps> = ({
           setUsers(fetchedUsers);
         } catch (error) {
           console.error("Error loading data for assignment:", error);
-          toast.error("Error al cargar los datos de asignación");
+          toast.error(
+            t(
+              "Error al cargar los datos de asignación",
+              "Error loading assignment data"
+            )
+          );
         } finally {
           setLoading(false);
         }
@@ -125,27 +150,29 @@ const AssignRoleModal: React.FC<AssignRoleModalProps> = ({
 
       fetchData();
     }
-  }, [open]);
+  }, [open, t]);
 
   const handleAssign = async () => {
     if (!selectedUser) {
-      toast.error("Por favor, seleccione un usuario.");
+      toast.error(t("Por favor, seleccione un usuario.", "Please select a user."));
       return;
     }
     if (!selectedRoleId) {
-      toast.error("Por favor, seleccione un rol.");
+      toast.error(t("Por favor, seleccione un rol.", "Please select a role."));
       return;
     }
 
     setSaving(true);
     try {
       await updateUser(selectedUser.id, { role: selectedRoleId });
-      toast.success("Rol asignado exitosamente");
+      toast.success(t("Rol asignado exitosamente", "Role assigned successfully"));
       onUpdate();
       onClose();
     } catch (error) {
       console.error("Error assigning role:", error);
-      toast.error("Ocurrió un error al asignar el rol");
+      toast.error(
+        t("Ocurrió un error al asignar el rol", "An error occurred while assigning the role")
+      );
     } finally {
       setSaving(false);
     }
@@ -153,12 +180,14 @@ const AssignRoleModal: React.FC<AssignRoleModalProps> = ({
 
   return (
     <Dialog open={open} onClose={onClose} maxWidth="sm" fullWidth>
-      <DialogTitle>Asignar Rol a un Usuario</DialogTitle>
+      <DialogTitle>{t("Asignar Rol a un Usuario", "Assign Role to User")}</DialogTitle>
       <DialogContent>
         {loading ? (
           <Box sx={{ display: "flex", justifyContent: "center", py: 4, gap: 1.5, alignItems: "center" }}>
             <CircularProgress size={24} />
-            <Typography variant="body2">Cargando usuarios y roles...</Typography>
+            <Typography variant="body2">
+              {t("Cargando usuarios y roles...", "Loading users and roles...")}
+            </Typography>
           </Box>
         ) : (
           <Box sx={{ display: "flex", flexDirection: "column", gap: 3, mt: 2 }}>
@@ -172,13 +201,13 @@ const AssignRoleModal: React.FC<AssignRoleModalProps> = ({
               renderInput={(params) => (
                 <TextField
                   {...params}
-                  label="Buscar Usuario por Nombre o Email"
-                  placeholder="Escribe para buscar..."
+                  label={t("Buscar Usuario por Nombre o Email", "Search User by Name or Email")}
+                  placeholder={t("Escribe para buscar...", "Type to search...")}
                   variant="outlined"
                   fullWidth
                 />
               )}
-              noOptionsText="No se encontraron usuarios elegibles"
+              noOptionsText={t("No se encontraron usuarios elegibles", "No eligible users found")}
             />
 
             {selectedUser && (
@@ -192,39 +221,42 @@ const AssignRoleModal: React.FC<AssignRoleModalProps> = ({
                 }}
               >
                 <Typography variant="subtitle2" fontWeight={600} gutterBottom>
-                  Detalles del Usuario Seleccionado
+                  {t("Detalles del Usuario Seleccionado", "Selected User Details")}
                 </Typography>
                 <Typography variant="body2" color="text.secondary">
-                  <strong>Nombre completo:</strong> {selectedUser.firstName} {selectedUser.lastName}
+                  <strong>{t("Nombre completo:", "Full name:")}</strong> {selectedUser.firstName} {selectedUser.lastName}
                 </Typography>
                 <Typography variant="body2" color="text.secondary">
-                  <strong>Email:</strong> {selectedUser.email}
+                  <strong>{t("Email:", "Email:")}</strong> {selectedUser.email}
                 </Typography>
                 <Typography variant="body2" color="text.secondary">
-                  <strong>Teléfono:</strong> {selectedUser.phone}
+                  <strong>{t("Teléfono:", "Phone:")}</strong> {selectedUser.phone}
                 </Typography>
                 {selectedUser.role && selectedUser.role !== "" && (
                   <Typography variant="body2" color="text.secondary">
-                    <strong>Rol actual:</strong> {selectedUser.role}
+                    <strong>{t("Rol actual:", "Current role:")}</strong> {selectedUser.role}
                   </Typography>
                 )}
               </Box>
             )}
 
             <FormControl fullWidth variant="outlined">
-              <InputLabel id="assign-role-select-label">Rol a Asignar</InputLabel>
+              <InputLabel id="assign-role-select-label">{t("Rol a Asignar", "Role to Assign")}</InputLabel>
               <Select
                 labelId="assign-role-select-label"
                 value={selectedRoleId}
                 onChange={(e) => setSelectedRoleId(e.target.value)}
-                label="Rol a Asignar"
+                label={t("Rol a Asignar", "Role to Assign")}
                 disabled={!selectedUser}
               >
-                {roles.map((r) => (
-                  <MenuItem key={r.id} value={r.id}>
-                    {r.name.toUpperCase()} {r.description ? `(${r.description})` : ""}
-                  </MenuItem>
-                ))}
+                {roles.map((r) => {
+                  const desc = getRoleDescription(r);
+                  return (
+                    <MenuItem key={r.id} value={r.id}>
+                      {getRoleLabel(r)} {desc ? `(${desc})` : ""}
+                    </MenuItem>
+                  );
+                })}
               </Select>
             </FormControl>
           </Box>
@@ -232,7 +264,7 @@ const AssignRoleModal: React.FC<AssignRoleModalProps> = ({
       </DialogContent>
       <DialogActions sx={{ p: 2.5 }}>
         <Button onClick={onClose} disabled={saving} variant="outlined">
-          Cancelar
+          {t("Cancelar", "Cancel")}
         </Button>
         <Button
           onClick={handleAssign}
@@ -240,7 +272,7 @@ const AssignRoleModal: React.FC<AssignRoleModalProps> = ({
           color="primary"
           disabled={saving || loading || !selectedUser || !selectedRoleId}
         >
-          {saving ? "Asignando..." : "Asignar Rol"}
+          {saving ? t("Asignando...", "Assigning...") : t("Asignar Rol", "Assign Role")}
         </Button>
       </DialogActions>
     </Dialog>

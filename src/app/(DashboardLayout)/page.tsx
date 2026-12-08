@@ -12,24 +12,32 @@ import MonthlyEarnings from '@/app/(DashboardLayout)/components/dashboard/Monthl
 import DashboardCard from '@/app/(DashboardLayout)/components/shared/DashboardCard';
 import { useDashboardStats } from '@/hooks/useDashboardStats';
 import { useAdmin } from '@/hooks/useAdmin';
+import { useLanguage } from '@/contexts/LanguageContext';
 import { IconCar, IconClock, IconCircleX, IconUserPlus } from '@tabler/icons-react';
 
 const Dashboard = () => {
   const stats = useDashboardStats();
   const { roleName, isLoading: authLoading } = useAdmin();
+  const { t } = useLanguage();
 
   const normalizedRole = roleName ? roleName.toLowerCase() : '';
   const showFinancials = normalizedRole !== 'atencion_cliente' && normalizedRole !== 'operaciones';
 
   return (
     <AuthGuard>
-      <PageContainer title="Lilo Rides Dashboard" description="Dashboard de control Lilo App">
+      <PageContainer
+        title={t("Lilo Rides Dashboard", "Lilo Rides Dashboard")}
+        description={t("Dashboard de control Lilo App", "Lilo App Control Dashboard")}
+      >
         <Box>
           {stats.loading || authLoading ? (
             <Box sx={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', minHeight: '60vh', gap: 2 }}>
               <CircularProgress color="primary" />
               <Typography variant="body1" color="textSecondary">
-                Cargando estadísticas reales desde Firestore...
+                {t(
+                  "Cargando estadísticas reales desde Firestore...",
+                  "Loading live statistics from Firestore..."
+                )}
               </Typography>
             </Box>
           ) : (
@@ -41,7 +49,7 @@ const Dashboard = () => {
                   sm: 6,
                   lg: 3
                 }}>
-                <DashboardCard title="Conductores Activos">
+                <DashboardCard title={t("Conductores Activos", "Active Drivers")}>
                   <Stack direction="row" spacing={2} alignItems="center">
                     <Avatar sx={{ bgcolor: 'primary.light', color: 'primary.main', width: 48, height: 48 }}>
                       <IconCar stroke={1.5} size="1.8rem" />
@@ -51,7 +59,7 @@ const Dashboard = () => {
                         {stats.conductoresActivosCount}
                       </Typography>
                       <Typography variant="caption" color="textSecondary">
-                        En línea ahora
+                        {t("En línea ahora", "Online now")}
                       </Typography>
                     </Box>
                   </Stack>
@@ -64,7 +72,7 @@ const Dashboard = () => {
                   sm: 6,
                   lg: 3
                 }}>
-                <DashboardCard title="Espera Promedio">
+                <DashboardCard title={t("Espera Promedio", "Average Wait Time")}>
                   <Stack direction="row" spacing={2} alignItems="center">
                     <Avatar sx={{ bgcolor: 'success.light', color: 'success.main', width: 48, height: 48 }}>
                       <IconClock stroke={1.5} size="1.8rem" />
@@ -74,7 +82,7 @@ const Dashboard = () => {
                         {stats.tiempoEsperaPromedio} min
                       </Typography>
                       <Typography variant="caption" color="textSecondary">
-                        Tiempo de respuesta
+                        {t("Tiempo de respuesta", "Response time")}
                       </Typography>
                     </Box>
                   </Stack>
@@ -87,7 +95,7 @@ const Dashboard = () => {
                   sm: 6,
                   lg: 3
                 }}>
-                <DashboardCard title="Tasa de Cancelación">
+                <DashboardCard title={t("Tasa de Cancelación", "Cancellation Rate")}>
                   <Stack direction="row" spacing={2} alignItems="center">
                     <Avatar sx={{ bgcolor: 'error.light', color: 'error.main', width: 48, height: 48 }}>
                       <IconCircleX stroke={1.5} size="1.8rem" />
@@ -97,7 +105,7 @@ const Dashboard = () => {
                         {stats.tasaCancelacion}%
                       </Typography>
                       <Typography variant="caption" color="textSecondary">
-                        Viajes cancelados
+                        {t("Viajes cancelados", "Cancelled rides")}
                       </Typography>
                     </Box>
                   </Stack>
@@ -110,7 +118,7 @@ const Dashboard = () => {
                   sm: 6,
                   lg: 3
                 }}>
-                <DashboardCard title="Nuevos Usuarios">
+                <DashboardCard title={t("Nuevos Usuarios", "New Users")}>
                   <Stack direction="row" spacing={2} alignItems="center">
                     <Avatar sx={{ bgcolor: 'secondary.light', color: 'secondary.main', width: 48, height: 48 }}>
                       <IconUserPlus stroke={1.5} size="1.8rem" />
@@ -120,7 +128,7 @@ const Dashboard = () => {
                         +{stats.nuevosUsuariosCount}
                       </Typography>
                       <Typography variant="caption" color="textSecondary">
-                        Últimos 30 días
+                        {t("Últimos 30 días", "Last 30 days")}
                       </Typography>
                     </Box>
                   </Stack>

@@ -7,6 +7,7 @@ import {
   Stack,
 } from "@mui/material";
 import CustomTextField from "@/app/(DashboardLayout)/components/forms/theme-elements/CustomTextField";
+import { useLanguage } from "@/contexts/LanguageContext";
 
 interface registerType {
   title?: string;
@@ -15,6 +16,7 @@ interface registerType {
 }
 
 const AuthRegister = ({ title, subtitle, subtext }: registerType) => {
+  const { t } = useLanguage();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
@@ -26,9 +28,9 @@ const AuthRegister = ({ title, subtitle, subtext }: registerType) => {
     setSuccess("");
     try {
       await register(email, password);
-      setSuccess("Registro exitoso. Ahora puedes iniciar sesión.");
+      setSuccess(t("Registro exitoso. Ahora puedes iniciar sesión.", "Registration successful. You can now sign in."));
     } catch (err: any) {
-      setError(err.message);
+      setError(err.message || t("Error al registrarse", "Error signing up"));
     }
   };
 
@@ -50,7 +52,7 @@ const AuthRegister = ({ title, subtitle, subtext }: registerType) => {
               htmlFor="email"
               mb="5px"
             >
-              Correo
+              {t("Correo", "Email")}
             </Typography>
             <CustomTextField
               id="email"
@@ -59,7 +61,7 @@ const AuthRegister = ({ title, subtitle, subtext }: registerType) => {
               fullWidth
               value={email}
               onChange={(e: React.ChangeEvent<HTMLInputElement>) => setEmail(e.target.value)}
-              placeholder="Correo"
+              placeholder={t("Correo", "Email")}
             />
           </Box>
           <Box mt="25px">
@@ -70,7 +72,7 @@ const AuthRegister = ({ title, subtitle, subtext }: registerType) => {
               htmlFor="password"
               mb="5px"
             >
-              Contraseña
+              {t("Contraseña", "Password")}
             </Typography>
             <CustomTextField
               id="password"
@@ -80,7 +82,7 @@ const AuthRegister = ({ title, subtitle, subtext }: registerType) => {
               fullWidth
               value={password}
               onChange={(e: React.ChangeEvent<HTMLInputElement>) => setPassword(e.target.value)}
-              placeholder="Contraseña"
+              placeholder={t("Contraseña", "Password")}
             />
           </Box>
         </Stack>
@@ -92,7 +94,7 @@ const AuthRegister = ({ title, subtitle, subtext }: registerType) => {
             fullWidth
             type="submit"
           >
-            Registrarse
+            {t("Registrarse", "Sign Up")}
           </Button>
           {error && <Typography color="error">{error}</Typography>}
           {success && <Typography color="primary">{success}</Typography>}

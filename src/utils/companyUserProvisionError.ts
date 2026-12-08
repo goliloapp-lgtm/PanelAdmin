@@ -57,30 +57,39 @@ function readText(value: unknown, key: string): string {
  * @return {CompanyUserProvisionFailure | undefined} El texto fijo, o `undefined`.
  */
 export function describeCompanyUserProvisionFailure(
-  error: unknown
+  error: unknown,
+  explicitIsEn?: boolean
 ): CompanyUserProvisionFailure | undefined {
+  let isEn = false;
+  if (typeof explicitIsEn === "boolean") {
+    isEn = explicitIsEn;
+  } else {
+    try {
+      isEn =
+        typeof window !== "undefined" &&
+        window.localStorage?.getItem("lilo_dashboard_lang") === "en";
+    } catch {
+      isEn = false;
+    }
+  }
   const code = readText(error, "code").toLowerCase();
-  // `message` y `details` son las dos mitades donde puede viajar el código del paso:
-  // el SDK de Functions pone el mensaje del servidor en `message`, y el `details` del
-  // `HttpsError` viaja aparte. Se leen los dos y no se muestra ninguno.
   const raw = `${readText(error, "message")} ${readText(error, "details")}`;
   const stepCode = INV_CODE.exec(raw)?.[0];
 
   if (code.includes("internal") && stepCode !== undefined) {
     return {
-      message: `El alta falló en el paso ${stepCode} de 5. Cita ese código a soporte.`,
+      message: isEn
+        ? `Provisioning failed at step ${stepCode} of 5. Quote this code to support.`
+        : `El alta falló en el paso ${stepCode} de 5. Cita ese código a soporte.`,
       stepCode,
     };
   }
 
-  // La guarda de conductor es el único `failed-precondition` que escribe «conductor»
-  // en su mensaje, y su prueba lo fija (`functions/tests/createCompanyUser.test.js`).
-  // Hoy `createCompany` no la alcanza; se intercepta igual para que el correo y el
-  // uid no viajen a la pantalla si el alta del administrador pasa por el callable.
   if (code.includes("failed-precondition") && raw.toLowerCase().includes("conductor")) {
     return {
-      message:
-        "Ese correo pertenece a una cuenta de conductor, y un conductor no es usuario de empresa.",
+      message: isEn
+        ? "This email belongs to a driver account, and a driver cannot be a company user."
+        : "Ese correo pertenece a una cuenta de conductor, y un conductor no es usuario de empresa.",
     };
   }
 

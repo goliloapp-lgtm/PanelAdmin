@@ -5,9 +5,11 @@ import ListPassengers from '../_components/ListPassengers';
 import AuthGuard from '../../components/AuthGuard';
 import { useAdmin } from '@/hooks/useAdmin';
 import { CircularProgress, Box, Typography } from '@mui/material';
+import { useLanguage } from '@/contexts/LanguageContext';
 
 const ActivePassengersPage = () => {
   const { roleName, isLoading } = useAdmin();
+  const { t } = useLanguage();
 
   if (isLoading) {
     return (
@@ -23,16 +25,19 @@ const ActivePassengersPage = () => {
 
   return (
     <AuthGuard>
-      <PageContainer title="Pasajeros Activos" description="Listado de pasajeros activos">
+      <PageContainer
+        title={t('Pasajeros Activos', 'Active Passengers')}
+        description={t('Listado de pasajeros activos', 'List of active passengers')}
+      >
         {!isOperaciones ? (
           <ListPassengers />
         ) : (
           <Box sx={{ p: 4, textAlign: 'center' }}>
             <Typography variant="h5" color="error" gutterBottom>
-              Acceso Denegado
+              {t('Acceso Denegado', 'Access Denied')}
             </Typography>
             <Typography variant="body1" color="textSecondary">
-              Esta sección no está disponible para su rol de usuario.
+              {t('Esta sección no está disponible para su rol de usuario.', 'This section is not available for your user role.')}
             </Typography>
           </Box>
         )}

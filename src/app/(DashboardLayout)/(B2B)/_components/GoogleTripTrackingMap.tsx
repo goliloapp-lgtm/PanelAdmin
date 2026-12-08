@@ -8,6 +8,7 @@ import {
   loadGoogleMapsScript,
   RoutePointCoord,
 } from "@/utils/googleMaps";
+import { useLanguage } from "@/contexts/LanguageContext";
 
 interface Props {
   origin?: RoutePointCoord | null;
@@ -34,6 +35,7 @@ export default function GoogleTripTrackingMap({
   vehiclePlate,
   height = 280,
 }: Props) {
+  const { isEn, t } = useLanguage();
   const mapContainerRef = useRef<HTMLDivElement>(null);
   const mapRef = useRef<google.maps.Map | null>(null);
   const directionsRendererRef = useRef<google.maps.DirectionsRenderer | null>(null);
@@ -127,11 +129,19 @@ export default function GoogleTripTrackingMap({
     if (driverLocation?.lat && driverLocation?.lng) {
       const pos = { lat: driverLocation.lat, lng: driverLocation.lng };
 
+      const markerTitle = driverName
+        ? isEn
+          ? `Driver: ${driverName}`
+          : `Conductor: ${driverName}`
+        : isEn
+        ? "Lilo Driver"
+        : "Conductor Lilo";
+
       if (!driverMarkerRef.current) {
         driverMarkerRef.current = new g.maps.Marker({
           position: pos,
           map: mapRef.current,
-          title: driverName ? `Conductor: ${driverName}` : "Conductor Lilo",
+          title: markerTitle,
           icon: {
             path: g.maps.SymbolPath.FORWARD_CLOSED_ARROW,
             scale: 6,
@@ -143,6 +153,7 @@ export default function GoogleTripTrackingMap({
           },
         });
       } else {
+        driverMarkerRef.current.setTitle(markerTitle);
         driverMarkerRef.current.setPosition(pos);
         if (driverLocation.heading !== undefined) {
           const icon = driverMarkerRef.current.getIcon() as google.maps.Symbol;
@@ -162,7 +173,7 @@ export default function GoogleTripTrackingMap({
         driverMarkerRef.current = null;
       }
     }
-  }, [mapLoaded, driverLocation?.lat, driverLocation?.lng, driverLocation?.heading, driverName]);
+  }, [mapLoaded, driverLocation?.lat, driverLocation?.lng, driverLocation?.heading, driverName, isEn]);
 
   return (
     <Card
@@ -205,7 +216,7 @@ export default function GoogleTripTrackingMap({
             }}
           />
           <Typography variant="caption" fontWeight={700} color="success.dark">
-            {driverName || "Conductor"} · {vehiclePlate || "En ruta"}
+            {driverName || t("Conductor", "Driver")} · {vehiclePlate || t("En ruta", "En route")}
             {driverLocation.speed !== undefined && ` (${driverLocation.speed} km/h)`}
           </Typography>
         </Box>

@@ -29,12 +29,14 @@ import { firebaseApp } from "@/utils/firebase";
 import toast from "react-hot-toast";
 import { getUserRole } from "@/utils/adminCheck";
 import { useRouter } from "next/navigation";
+import { useLanguage } from "@/contexts/LanguageContext";
 import {
   requestAccountDeletionCodeCallable,
   confirmAccountDeletionCallable,
 } from "@/utils/functions";
 
 export default function ProfilePage() {
+  const { isEn, t } = useLanguage();
   const auth = getAuth(firebaseApp);
   const db = getFirestore(firebaseApp);
   const storage = getStorage(firebaseApp);
@@ -55,14 +57,14 @@ export default function ProfilePage() {
     try {
       const res = await requestAccountDeletionCodeCallable({});
       if (res.data.success) {
-        toast.success(res.data.message || "Código enviado a tu correo.");
+        toast.success(res.data.message || t("Código enviado a tu correo.", "Code sent to your email."));
         setDeleteStep(2);
       } else {
-        setDeleteError(res.data.message || "Error al solicitar código");
+        setDeleteError(res.data.message || t("Error al solicitar código", "Error requesting code"));
       }
     } catch (err: any) {
       console.error(err);
-      setDeleteError(err.message || "No se pudo enviar el código de eliminación");
+      setDeleteError(err.message || t("No se pudo enviar el código de eliminación", "Could not send deletion code"));
     } finally {
       setDeleteLoading(false);
     }
@@ -80,16 +82,16 @@ export default function ProfilePage() {
         code: deleteCode,
       });
       if (res.data.success) {
-        toast.success("Cuenta eliminada permanentemente.");
+        toast.success(t("Cuenta eliminada permanentemente.", "Account permanently deleted."));
         setDeleteOpen(false);
         await auth.signOut();
         router.push("/authentication/login");
       } else {
-        setDeleteError(res.data.message || "Error al confirmar eliminación");
+        setDeleteError(res.data.message || t("Error al confirmar eliminación", "Error confirming deletion"));
       }
     } catch (err: any) {
       console.error(err);
-      setDeleteError(err.message || "Código inválido o error del sistema");
+      setDeleteError(err.message || t("Código inválido o error del sistema", "Invalid code or system error"));
     } finally {
       setDeleteLoading(false);
     }
@@ -110,7 +112,7 @@ export default function ProfilePage() {
   const [lastName, setLastName] = useState("");
   const [email, setEmail] = useState("");
   const [phone, setPhone] = useState("");
-  const [roleName, setRoleName] = useState("Cargando...");
+  const [roleName, setRoleName] = useState<string | null>(null);
   const [profileImageUrl, setProfileImageUrl] = useState("/images/profile/user-1.jpg");
 
   useEffect(() => {
@@ -140,11 +142,11 @@ export default function ProfilePage() {
         if (role) {
           setRoleName(role.name.toUpperCase() + ` (${role.description})`);
         } else {
-          setRoleName("SIN ROL ASIGNADO");
+          setRoleName("");
         }
       } catch (error) {
         console.error("Error loading user profile:", error);
-        toast.error("Error al cargar los datos del perfil");
+        toast.error(t("Error al cargar los datos del perfil", "Error loading profile data"));
       } finally {
         setLoading(false);
       }
@@ -168,10 +170,10 @@ export default function ProfilePage() {
         profileImageUrl,
       });
 
-      toast.success("Perfil actualizado con éxito");
+      toast.success(t("Perfil actualizado con éxito", "Profile updated successfully"));
     } catch (error) {
       console.error("Error updating profile:", error);
-      toast.error("Ocurrió un error al guardar los cambios");
+      toast.error(t("Ocurrió un error al guardar los cambios", "An error occurred while saving changes"));
     } finally {
       setSaving(false);
     }
@@ -190,10 +192,10 @@ export default function ProfilePage() {
       await uploadBytes(imageRef, file);
       const downloadUrl = await getDownloadURL(imageRef);
       setProfileImageUrl(downloadUrl);
-      toast.success("Foto de perfil subida correctamente");
+      toast.success(t("Foto de perfil subida correctamente", "Profile photo uploaded successfully"));
     } catch (error) {
       console.error("Error uploading profile image:", error);
-      toast.error("Error al subir la imagen de perfil");
+      toast.error(t("Error al subir la imagen de perfil", "Error uploading profile image"));
     } finally {
       setUploading(false);
     }
@@ -201,18 +203,18 @@ export default function ProfilePage() {
 
   return (
     <AuthGuard>
-      <PageContainer title="Mi Perfil" description="Edita los datos de tu cuenta">
+      <PageContainer title={t("Mi Perfil", "My Profile")} description={t("Edita los datos de tu cuenta", "Edit your account details")}>
         {loading ? (
           <Box sx={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', minHeight: '60vh', gap: 2 }}>
             <CircularProgress color="primary" />
             <Typography variant="body1" color="textSecondary">
-              Cargando perfil...
+              {t("Cargando perfil...", "Loading profile...")}
             </Typography>
           </Box>
         ) : (
           <Box sx={{ maxWidth: 800, mx: "auto", mt: 2 }}>
             <Typography variant="h4" fontWeight="700" sx={{ mb: 3 }}>
-              Configuración de Perfil
+              {t("Configuración de Perfil", "Profile Settings")}
             </Typography>
             <Card>
               <CardContent sx={{ p: 4 }}>
@@ -223,7 +225,7 @@ export default function ProfilePage() {
                       <Box sx={{ position: 'relative', mb: 2 }}>
                         <Avatar
                           src={profileImageUrl}
-                          alt="Foto de perfil"
+                          alt={t("Foto de perfil", "Profile photo")}
                           sx={{ width: 140, height: 140, border: '4px solid', borderColor: 'primary.light' }}
                         />
                         <input
@@ -250,7 +252,7 @@ export default function ProfilePage() {
                         </IconButton>
                       </Box>
                       <Typography variant="body2" color="textSecondary" align="center">
-                        Haz clic en el icono para subir una nueva foto
+                        {t("Haz clic en el icono para subir una nueva foto", "Click the icon to upload a new photo")}
                       </Typography>
                     </Grid>
 
@@ -260,7 +262,7 @@ export default function ProfilePage() {
                         <Grid container spacing={2}>
                           <Grid size={{ xs: 12, sm: 6 }}>
                             <TextField
-                              label="Nombre"
+                              label={t("Nombre", "First Name")}
                               fullWidth
                               value={firstName}
                               onChange={(e) => setFirstName(e.target.value)}
@@ -269,7 +271,7 @@ export default function ProfilePage() {
                           </Grid>
                           <Grid size={{ xs: 12, sm: 6 }}>
                             <TextField
-                              label="Apellido"
+                              label={t("Apellido", "Last Name")}
                               fullWidth
                               value={lastName}
                               onChange={(e) => setLastName(e.target.value)}
@@ -279,7 +281,7 @@ export default function ProfilePage() {
                         </Grid>
 
                         <TextField
-                          label="Correo Electrónico"
+                          label={t("Correo Electrónico", "Email Address")}
                           fullWidth
                           value={email}
                           InputProps={{ readOnly: true }}
@@ -287,16 +289,20 @@ export default function ProfilePage() {
                         />
 
                         <TextField
-                          label="Teléfono"
+                          label={t("Teléfono", "Phone")}
                           fullWidth
                           value={phone}
                           onChange={(e) => setPhone(e.target.value)}
                         />
 
                         <TextField
-                          label="Rol Administrativo"
+                          label={t("Rol Administrativo", "Administrative Role")}
                           fullWidth
-                          value={roleName}
+                          value={
+                            roleName === null
+                              ? t("Cargando...", "Loading...")
+                              : roleName || t("SIN ROL ASIGNADO", "NO ROLE ASSIGNED")
+                          }
                           InputProps={{ readOnly: true }}
                           variant="filled"
                         />
@@ -312,7 +318,7 @@ export default function ProfilePage() {
                             disabled={saving}
                             sx={{ px: 4 }}
                           >
-                            {saving ? "Guardando..." : "Guardar Cambios"}
+                            {saving ? t("Guardando...", "Saving...") : t("Guardar Cambios", "Save Changes")}
                           </Button>
                         </Stack>
                       </Stack>
@@ -326,10 +332,13 @@ export default function ProfilePage() {
             <Card sx={{ mt: 3, border: '1px solid', borderColor: 'error.light' }}>
               <CardContent sx={{ p: 4 }}>
                 <Typography variant="h5" fontWeight="600" color="error" sx={{ mb: 1 }}>
-                  Zona de Peligro
+                  {t("Zona de Peligro", "Danger Zone")}
                 </Typography>
                 <Typography variant="body2" color="textSecondary" sx={{ mb: 3 }}>
-                  Una vez que elimines tu cuenta de administrador, no habrá marcha atrás. Todos tus datos y accesos serán eliminados permanentemente.
+                  {t(
+                    "Una vez que elimines tu cuenta de administrador, no habrá marcha atrás. Todos tus datos y accesos serán eliminados permanentemente.",
+                    "Once you delete your administrator account, there is no going back. All your data and access will be permanently deleted."
+                  )}
                 </Typography>
                 <Button
                   variant="outlined"
@@ -337,39 +346,53 @@ export default function ProfilePage() {
                   size="large"
                   onClick={handleOpenDeleteDialog}
                 >
-                  Eliminar Mi Cuenta de Administrador
+                  {t("Eliminar Mi Cuenta de Administrador", "Delete My Administrator Account")}
                 </Button>
               </CardContent>
             </Card>
 
             {/* Account Deletion Dialog */}
             <Dialog open={deleteOpen} onClose={() => !deleteLoading && setDeleteOpen(false)} maxWidth="xs" fullWidth>
-              <DialogTitle color="error" fontWeight="600">Eliminar Cuenta de Administrador</DialogTitle>
+              <DialogTitle color="error" fontWeight="600">
+                {t("Eliminar Cuenta de Administrador", "Delete Administrator Account")}
+              </DialogTitle>
               <DialogContent>
                 {deleteStep === 1 ? (
                   <Box sx={{ mt: 1 }}>
                     <DialogContentText sx={{ mb: 3, color: 'text.primary' }}>
-                      ¿Estás completamente seguro de que deseas eliminar tu cuenta? Esta acción es <strong>irreversible</strong>.
+                      {isEn ? (
+                        <>Are you completely sure you want to delete your account? This action is <strong>irreversible</strong>.</>
+                      ) : (
+                        <>¿Estás completamente seguro de que deseas eliminar tu cuenta? Esta acción es <strong>irreversible</strong>.</>
+                      )}
                     </DialogContentText>
                     <DialogContentText sx={{ mb: 3 }}>
-                      Al hacer clic en el botón a continuación, se enviará un código de verificación de 6 dígitos a tu correo electrónico para confirmar la eliminación.
+                      {t(
+                        "Al hacer clic en el botón a continuación, se enviará un código de verificación de 6 dígitos a tu correo electrónico para confirmar la eliminación.",
+                        "By clicking the button below, a 6-digit verification code will be sent to your email to confirm deletion."
+                      )}
                     </DialogContentText>
                     {deleteError && <Typography color="error" variant="body2" sx={{ mb: 2 }}>{deleteError}</Typography>}
                     <DialogActions sx={{ px: 0 }}>
-                      <Button onClick={() => setDeleteOpen(false)} disabled={deleteLoading}>Cancelar</Button>
+                      <Button onClick={() => setDeleteOpen(false)} disabled={deleteLoading}>
+                        {t("Cancelar", "Cancel")}
+                      </Button>
                       <Button onClick={handleRequestDeleteCode} variant="contained" color="error" disabled={deleteLoading}>
-                        {deleteLoading ? <CircularProgress size={24} color="inherit" /> : "Enviar Código de Confirmación"}
+                        {deleteLoading ? <CircularProgress size={24} color="inherit" /> : t("Enviar Código de Confirmación", "Send Confirmation Code")}
                       </Button>
                     </DialogActions>
                   </Box>
                 ) : (
                   <Box component="form" onSubmit={handleConfirmDelete} sx={{ mt: 1 }}>
                     <DialogContentText sx={{ mb: 2, color: 'text.primary' }}>
-                      Hemos enviado un código de confirmación a tu correo. Por favor, ingrésalo a continuación para confirmar la eliminación de tu cuenta.
+                      {t(
+                        "Hemos enviado un código de confirmación a tu correo. Por favor, ingrésalo a continuación para confirmar la eliminación de tu cuenta.",
+                        "We have sent a confirmation code to your email. Please enter it below to confirm your account deletion."
+                      )}
                     </DialogContentText>
                     <TextField
                       autoFocus
-                      label="Código de 6 dígitos"
+                      label={t("Código de 6 dígitos", "6-digit code")}
                       fullWidth
                       variant="outlined"
                       value={deleteCode}
@@ -381,9 +404,11 @@ export default function ProfilePage() {
                     />
                     {deleteError && <Typography color="error" variant="body2" sx={{ mt: 1, mb: 1 }}>{deleteError}</Typography>}
                     <DialogActions sx={{ px: 0, mt: 2 }}>
-                      <Button onClick={() => setDeleteStep(1)} disabled={deleteLoading}>Atrás</Button>
+                      <Button onClick={() => setDeleteStep(1)} disabled={deleteLoading}>
+                        {t("Atrás", "Back")}
+                      </Button>
                       <Button type="submit" variant="contained" color="error" disabled={deleteLoading}>
-                        {deleteLoading ? <CircularProgress size={24} color="inherit" /> : "Eliminar Cuenta Permanentemente"}
+                        {deleteLoading ? <CircularProgress size={24} color="inherit" /> : t("Eliminar Cuenta Permanentemente", "Permanently Delete Account")}
                       </Button>
                     </DialogActions>
                   </Box>

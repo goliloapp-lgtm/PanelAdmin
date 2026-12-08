@@ -1,3 +1,5 @@
+'use client';
+
 import React, { useState, useEffect, useMemo } from 'react';
 import { getFirestore, collection, getDocs } from 'firebase/firestore';
 import { firebaseApp } from '@/utils/firebase';
@@ -20,6 +22,7 @@ import DashboardCard from '@/app/(DashboardLayout)//components/shared/DashboardC
 import EditEmployeeModal from './EditEmployeeModal';
 import AssignRoleModal from './AssignRoleModal';
 import { IconUserPlus, IconSearch } from '@tabler/icons-react';
+import { useLanguage } from '@/contexts/LanguageContext';
 
 export interface Employee {
     id: string;
@@ -35,6 +38,7 @@ export interface Employee {
 type Order = 'asc' | 'desc';
 
 const ListEmployees = () => {
+    const { isEn, t } = useLanguage();
     const [employees, setEmployees] = useState<Employee[]>([]);
     const [loading, setLoading] = useState(true);
     const [selectedEmployee, setSelectedEmployee] = useState<Employee | null>(null);
@@ -174,18 +178,26 @@ const ListEmployees = () => {
         [sortedEmployees, page, rowsPerPage],
     );
 
+    const getRoleLabel = (roleId: string, roleName: string) => {
+        const key = (roleId || roleName || '').toLowerCase();
+        if (key === 'admin') return 'ADMIN';
+        if (key === 'operaciones') return t('OPERACIONES', 'OPERATIONS');
+        if (key === 'atencion_cliente') return t('ATENCIÓN AL CLIENTE', 'CUSTOMER SUPPORT');
+        return roleName.toUpperCase();
+    };
+
     if (loading) {
-        return <Typography sx={{ p: 2 }}>Cargando empleados...</Typography>;
+        return <Typography sx={{ p: 2 }}>{t("Cargando empleados...", "Loading employees...")}</Typography>;
     }
 
     return (
         <>
             <DashboardCard 
-                title="Empleados Registrados"
+                title={t("Empleados Registrados", "Registered Employees")}
                 action={
                     <Box sx={{ display: 'flex', gap: 2, alignItems: 'center', flexWrap: 'wrap' }}>
                         <TextField
-                            placeholder="Buscar por nombre o email..."
+                            placeholder={t("Buscar por nombre o email...", "Search by name or email...")}
                             size="small"
                             value={searchTerm}
                             onChange={handleSearchChange}
@@ -206,14 +218,14 @@ const ListEmployees = () => {
                             startIcon={<IconUserPlus size="1.2rem" />}
                             onClick={() => setIsAssignModalOpen(true)}
                         >
-                            Asignar Rol
+                            {t("Asignar Rol", "Assign Role")}
                         </Button>
                     </Box>
                 }
             >
                 <Box sx={{ overflow: 'auto', width: { xs: '280px', sm: 'auto' } }}>
                     <Table
-                        aria-label="simple table"
+                        aria-label={t("tabla de empleados", "employees table")}
                         sx={{
                             whiteSpace: "nowrap",
                             mt: 2
@@ -228,7 +240,7 @@ const ListEmployees = () => {
                                         onClick={() => handleRequestSort('firstName')}
                                     >
                                         <Typography variant="subtitle2" fontWeight={600}>
-                                            Nombre
+                                            {t("Nombre", "Name")}
                                         </Typography>
                                     </TableSortLabel>
                                 </TableCell>
@@ -239,13 +251,13 @@ const ListEmployees = () => {
                                         onClick={() => handleRequestSort('email')}
                                     >
                                         <Typography variant="subtitle2" fontWeight={600}>
-                                            Email
+                                            {t("Email", "Email")}
                                         </Typography>
                                     </TableSortLabel>
                                 </TableCell>
                                 <TableCell>
                                     <Typography variant="subtitle2" fontWeight={600}>
-                                        Teléfono
+                                        {t("Teléfono", "Phone")}
                                     </Typography>
                                 </TableCell>
                                 <TableCell>
@@ -255,18 +267,18 @@ const ListEmployees = () => {
                                         onClick={() => handleRequestSort('roleName')}
                                     >
                                         <Typography variant="subtitle2" fontWeight={600}>
-                                            Rol
+                                            {t("Rol", "Role")}
                                         </Typography>
                                     </TableSortLabel>
                                 </TableCell>
                                 <TableCell>
                                     <Typography variant="subtitle2" fontWeight={600}>
-                                        Estado
+                                        {t("Estado", "Status")}
                                     </Typography>
                                 </TableCell>
                                 <TableCell align="right">
                                     <Typography variant="subtitle2" fontWeight={600}>
-                                        Acción
+                                        {t("Acción", "Action")}
                                     </Typography>
                                 </TableCell>
                             </TableRow>
@@ -291,14 +303,14 @@ const ListEmployees = () => {
                                     </TableCell>
                                     <TableCell>
                                         <Chip
-                                            label={employee.roleName.toUpperCase()}
+                                            label={getRoleLabel(employee.roleId, employee.roleName)}
                                             color="secondary"
                                             size="small"
                                         />
                                     </TableCell>
                                     <TableCell>
                                         <Chip
-                                            label={employee.isActive ? "ACTIVO" : "INACTIVO"}
+                                            label={employee.isActive ? t("ACTIVO", "ACTIVE") : t("INACTIVO", "INACTIVE")}
                                             color={employee.isActive ? "success" : "default"}
                                             size="small"
                                         />
@@ -309,7 +321,7 @@ const ListEmployees = () => {
                                             color="primary" 
                                             onClick={() => handleOpenModal(employee)}
                                         >
-                                            Editar
+                                            {t("Editar", "Edit")}
                                         </Button>
                                     </TableCell>
                                 </TableRow>
@@ -318,7 +330,9 @@ const ListEmployees = () => {
                                 <TableRow>
                                     <TableCell colSpan={6} align="center">
                                         <Typography sx={{ py: 3 }} color="textSecondary">
-                                            No hay empleados registrados en el sistema.
+                                            {searchTerm
+                                                ? t("No se encontraron empleados que coincidan con la búsqueda.", "No employees found matching your search.")
+                                                : t("No hay empleados registrados en el sistema.", "No employees registered in the system.")}
                                         </Typography>
                                     </TableCell>
                                 </TableRow>
@@ -334,6 +348,12 @@ const ListEmployees = () => {
                     page={page}
                     onPageChange={handleChangePage}
                     onRowsPerPageChange={handleChangeRowsPerPage}
+                    labelRowsPerPage={t("Filas por página:", "Rows per page:")}
+                    labelDisplayedRows={({ from, to, count }) =>
+                        isEn
+                            ? `${from}–${to} of ${count !== -1 ? count : `more than ${to}`}`
+                            : `${from}–${to} de ${count !== -1 ? count : `más de ${to}`}`
+                    }
                 />
             </DashboardCard>
             <EditEmployeeModal

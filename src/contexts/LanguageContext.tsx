@@ -1,6 +1,6 @@
 "use client";
 
-import React, { createContext, useContext, useEffect, useState } from "react";
+import React, { createContext, useCallback, useContext, useEffect, useState } from "react";
 
 export type PlatformLanguage = "es" | "en";
 
@@ -9,6 +9,7 @@ interface LanguageContextValue {
   isEn: boolean;
   setLang: (lang: PlatformLanguage) => void;
   toggleLang: () => void;
+  t: (es: string, en: string) => string;
 }
 
 const LanguageContext = createContext<LanguageContextValue>({
@@ -16,6 +17,7 @@ const LanguageContext = createContext<LanguageContextValue>({
   isEn: false,
   setLang: () => {},
   toggleLang: () => {},
+  t: (es) => es,
 });
 
 const STORAGE_KEY = "lilo_dashboard_lang";
@@ -36,18 +38,37 @@ export const LanguageProvider: React.FC<{ children: React.ReactNode }> = ({
     }
   }, []);
 
-  const setLang = (next: PlatformLanguage) => {
+  useEffect(() => {
+    if (typeof document !== "undefined") {
+      document.documentElement.lang = lang;
+    }
+  }, [lang]);
+
+  const setLang = useCallback((next: PlatformLanguage) => {
     setLangState(next);
     try {
       window.localStorage.setItem(STORAGE_KEY, next);
     } catch {
       // ignore storage errors
     }
-  };
+  }, []);
 
-  const toggleLang = () => {
-    setLang(lang === "es" ? "en" : "es");
-  };
+  const toggleLang = useCallback(() => {
+    setLangState((prev) => {
+      const next: PlatformLanguage = prev === "es" ? "en" : "es";
+      try {
+        window.localStorage.setItem(STORAGE_KEY, next);
+      } catch {
+        // ignore storage errors
+      }
+      return next;
+    });
+  }, []);
+
+  const t = useCallback(
+    (es: string, en: string) => (lang === "en" ? en : es),
+    [lang]
+  );
 
   return (
     <LanguageContext.Provider
@@ -56,6 +77,7 @@ export const LanguageProvider: React.FC<{ children: React.ReactNode }> = ({
         isEn: lang === "en",
         setLang,
         toggleLang,
+        t,
       }}
     >
       {children}

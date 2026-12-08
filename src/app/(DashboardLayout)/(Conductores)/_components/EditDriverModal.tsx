@@ -37,6 +37,7 @@ import { formatFriendlyError } from "@/utils/friendlyError";
 import { getStorage, ref as sRef, uploadBytes, getDownloadURL } from "firebase/storage";
 import { doc, getDoc } from "firebase/firestore";
 import { db, firebaseApp } from "@/utils/firebase";
+import { useLanguage } from "@/contexts/LanguageContext";
 
 interface MembershipDocEntry {
   type: string;
@@ -85,6 +86,7 @@ const EditDriverModal: React.FC<EditDriverModalProps> = ({
   onUpdate,
   readOnly = false,
 }) => {
+  const { isEn, t } = useLanguage();
   const [userData, setUserData] = useState<UserData | null>(null);
   const [isConfirmOpen, setIsConfirmOpen] = useState(false);
   const [emailStatus, setEmailStatus] = useState<{ isVerified: boolean; verifiedAt?: string | null } | null>(null);
@@ -160,13 +162,15 @@ const EditDriverModal: React.FC<EditDriverModalProps> = ({
     try {
       const res = await requestEmailVerificationCodeCallable({ email: userData.email });
       if (res.data.success) {
-        toast.success("Código de verificación enviado al correo del conductor.");
+        toast.success(t("Código de verificación enviado al correo del conductor.", "Verification code sent to the driver's email."));
       } else {
-        toast.error("Error al enviar código de verificación.");
+        toast.error(t("Error al enviar código de verificación.", "Error sending verification code."));
       }
     } catch (error: any) {
       console.error("Error sending verification code:", error);
-      toast.error(`Error: ${error.message || error}`);
+      toast.error(
+        formatFriendlyError(error, t("Error al enviar código de verificación.", "Error sending verification code."), isEn)
+      );
     } finally {
       setSendingVerification(false);
     }
@@ -201,10 +205,12 @@ const EditDriverModal: React.FC<EditDriverModalProps> = ({
       await uploadBytes(imageRef, file);
       const downloadUrl = await getDownloadURL(imageRef);
       setFieldValue(field, downloadUrl);
-      toast.success("Documento subido correctamente");
+      toast.success(t("Documento subido correctamente", "Document uploaded successfully"));
     } catch (error: any) {
       console.error("Error uploading document:", error);
-      toast.error(`Error al subir el documento: ${error.message || error}`);
+      toast.error(
+        formatFriendlyError(error, t("Error al subir el documento", "Error uploading document"), isEn)
+      );
     } finally {
       setUploadingField(null);
     }
@@ -232,19 +238,23 @@ const EditDriverModal: React.FC<EditDriverModalProps> = ({
         type: backendType,
         decision,
         ...(decision === "rejected"
-          ? { rejectionReason: "Documento rechazado en revisión de panel" }
+          ? { rejectionReason: t("Documento rechazado en revisión de panel", "Document rejected during dashboard review") }
           : {}),
       });
       toast.success(
         decision === "accepted"
-          ? "Documento aceptado correctamente"
-          : "Documento marcado como rechazado"
+          ? t("Documento aceptado correctamente", "Document accepted successfully")
+          : t("Documento marcado como rechazado", "Document marked as rejected")
       );
       await fetchMembershipData(targetUserId, countryCode);
     } catch (error) {
       console.error("[EditDriverModal] Error reviewing document:", error);
       toast.error(
-        formatFriendlyError(error, "No se pudo actualizar el estado del documento")
+        formatFriendlyError(
+          error,
+          t("No se pudo actualizar el estado del documento", "Could not update document status"),
+          isEn
+        )
       );
     } finally {
       setReviewingDocType(null);
@@ -296,7 +306,7 @@ const EditDriverModal: React.FC<EditDriverModalProps> = ({
           await setDriverVerificationCallable({
             driverId: driver.uid,
             verified: false,
-            reason: "Verificación revocada desde el panel administrativo",
+            reason: t("Verificación revocada desde el panel administrativo", "Verification revoked from admin dashboard"),
           });
         }
       }
@@ -311,13 +321,17 @@ const EditDriverModal: React.FC<EditDriverModalProps> = ({
         vehicleRegistrationImageUrl: values.vehicleRegistrationImageUrl ?? "",
       };
       await updateDriver(driver.uid, dataToUpdate);
-      toast.success("Cambios guardados correctamente");
+      toast.success(t("Cambios guardados correctamente", "Changes saved successfully"));
       if (onUpdate) onUpdate();
       onClose();
     } catch (error) {
       console.error("Error updating driver:", error);
       toast.error(
-        formatFriendlyError(error, "Ocurrió un error al guardar los cambios")
+        formatFriendlyError(
+          error,
+          t("Ocurrió un error al guardar los cambios", "An error occurred while saving changes"),
+          isEn
+        )
       );
     }
   };
@@ -335,20 +349,31 @@ const EditDriverModal: React.FC<EditDriverModalProps> = ({
         console.warn("[EditDriverModal] RTDB cleanup note:", rtdbErr);
       }
 
-      toast.success("Conductor y su cuenta de acceso fueron eliminados por completo");
+      toast.success(
+        t(
+          "Conductor y su cuenta de acceso fueron eliminados por completo",
+          "Driver and their access account were completely deleted"
+        )
+      );
       if (onUpdate) onUpdate();
       onClose();
     } catch (error) {
       console.error("Error deleting driver completely:", error);
       toast.error(
-        formatFriendlyError(error, "Ocurrió un error al eliminar el conductor")
+        formatFriendlyError(
+          error,
+          t("Ocurrió un error al eliminar el conductor", "An error occurred while deleting the driver"),
+          isEn
+        )
       );
     }
   };
 
   return (
     <Dialog open={open} onClose={onClose} maxWidth="lg" fullWidth>
-      <DialogTitle>{isEditing ? "Editar Conductor" : "Información del Conductor"}</DialogTitle>
+      <DialogTitle>
+        {isEditing ? t("Editar Conductor", "Edit Driver") : t("Información del Conductor", "Driver Information")}
+      </DialogTitle>
       <Formik
         initialValues={{
           ...driver,
@@ -375,24 +400,24 @@ const EditDriverModal: React.FC<EditDriverModalProps> = ({
                 {/* User and Documents Column */}
                 <Grid size={{ xs: 12, md: 6 }}>
                   <Typography variant="h6" gutterBottom>
-                    Datos del Usuario
+                    {t("Datos del Usuario", "User Details")}
                   </Typography>
                   <Box sx={{ display: "flex", flexDirection: "column", gap: 2, mb: 3 }}>
                     <TextField
-                      label="Nombre"
-                      value={userData?.firstName ?? "Cargando..."}
+                      label={t("Nombre", "First Name")}
+                      value={userData?.firstName ?? t("Cargando...", "Loading...")}
                       InputProps={{ readOnly: true }}
                       variant="filled"
                     />
                     <TextField
-                      label="Apellido"
-                      value={userData?.lastName ?? "Cargando..."}
+                      label={t("Apellido", "Last Name")}
+                      value={userData?.lastName ?? t("Cargando...", "Loading...")}
                       InputProps={{ readOnly: true }}
                       variant="filled"
                     />
                     <TextField
-                      label="Email"
-                      value={userData?.email ?? "Cargando..."}
+                      label={t("Email", "Email")}
+                      value={userData?.email ?? t("Cargando...", "Loading...")}
                       InputProps={{ readOnly: true }}
                       variant="filled"
                     />
@@ -400,18 +425,20 @@ const EditDriverModal: React.FC<EditDriverModalProps> = ({
                     {/* Email Verification Status Card */}
                     <Box sx={{ mt: 1, p: 2, border: '1px solid', borderColor: 'divider', borderRadius: 1 }}>
                       <Typography variant="subtitle2" fontWeight={600} sx={{ mb: 1 }}>
-                        Estado de Verificación de Correo
+                        {t("Estado de Verificación de Correo", "Email Verification Status")}
                       </Typography>
                       {checkingEmail ? (
                         <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
                           <CircularProgress size={16} />
-                          <Typography variant="body2" color="textSecondary">Consultando...</Typography>
+                          <Typography variant="body2" color="textSecondary">
+                            {t("Consultando...", "Checking...")}
+                          </Typography>
                         </Box>
                       ) : emailStatus ? (
                         <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1 }}>
                           <Box sx={{ display: 'flex', alignItems: 'center', gap: 2 }}>
                             <Chip
-                              label={emailStatus.isVerified ? "Verificado" : "No verificado"}
+                              label={emailStatus.isVerified ? t("Verificado", "Verified") : t("No verificado", "Unverified")}
                               color={emailStatus.isVerified ? "success" : "warning"}
                               size="small"
                             />
@@ -422,21 +449,26 @@ const EditDriverModal: React.FC<EditDriverModalProps> = ({
                                 onClick={handleSendVerification}
                                 disabled={sendingVerification || !userData?.email}
                               >
-                                {sendingVerification ? "Enviando..." : "Enviar Código"}
+                                {sendingVerification ? t("Enviando...", "Sending...") : t("Enviar Código", "Send Code")}
                               </Button>
                             )}
                           </Box>
                           {emailStatus.isVerified && emailStatus.verifiedAt && (
                             <Typography variant="caption" color="textSecondary">
-                              Verificado el: {new Date(emailStatus.verifiedAt).toLocaleString()}
+                              {t("Verificado el:", "Verified on:")} {new Date(emailStatus.verifiedAt).toLocaleString(isEn ? "en-US" : "es-SV")}
                             </Typography>
                           )}
                           <Typography variant="caption" color="textSecondary">
-                            Este código solo confirma el correo inicial. Al activar «Marcar como Verificado», el sistema envía automáticamente el aviso de cuenta aprobada.
+                            {t(
+                              "Este código solo confirma el correo inicial. Al activar «Marcar como Verificado», el sistema envía automáticamente el aviso de cuenta aprobada.",
+                              'This code only confirms the initial email. When enabling "Mark as Verified", the system automatically sends the account approval notice.'
+                            )}
                           </Typography>
                         </Box>
                       ) : (
-                        <Typography variant="body2" color="textSecondary">No disponible</Typography>
+                        <Typography variant="body2" color="textSecondary">
+                          {t("No disponible", "Not available")}
+                        </Typography>
                       )}
                     </Box>
                   </Box>
@@ -445,15 +477,17 @@ const EditDriverModal: React.FC<EditDriverModalProps> = ({
 
                   <Box sx={{ display: "flex", justifyContent: "space-between", alignItems: "center", mb: 1 }}>
                     <Typography variant="h6">
-                      Imágenes y Revisión de Documentos
+                      {t("Imágenes y Revisión de Documentos", "Documents & Verification Review")}
                     </Typography>
                     {membershipStatus && (
                       <Chip
-                        label={`Membresía (${resolvedCountryCode.toUpperCase()}): ${
+                        label={`${t("Membresía", "Membership")} (${resolvedCountryCode.toUpperCase()}): ${
                           membershipStatus === "active"
-                            ? "Activa"
+                            ? t("Activa", "Active")
                             : membershipStatus === "pending" || membershipStatus === "in_review"
-                            ? "En revisión"
+                            ? t("En revisión", "In review")
+                            : membershipStatus === "rejected"
+                            ? t("Rechazada", "Rejected")
                             : membershipStatus
                         }`}
                         color={membershipStatus === "active" ? "success" : "warning"}
@@ -462,15 +496,18 @@ const EditDriverModal: React.FC<EditDriverModalProps> = ({
                     )}
                   </Box>
                   <Typography variant="caption" color="textSecondary" sx={{ display: "block", mb: 1.5 }}>
-                    Para aprobar al conductor, revisa y acepta cada documento individualmente (CF-104).
+                    {t(
+                      "Para aprobar al conductor, revisa y acepta cada documento individualmente (CF-104).",
+                      "To approve the driver, review and accept each document individually (CF-104)."
+                    )}
                   </Typography>
                   <Grid container spacing={2}>
                     {[
-                      { src: values.profileImageUrl, label: "DUI / Identidad", field: "profileImageUrl", docType: "identityDocument" },
-                      { src: values.licenseImageUrl, label: "Licencia", field: "licenseImageUrl", docType: "driversLicense" },
-                      { src: values.criminalRecordImageUrl, label: "Antecedentes (PNC)", field: "criminalRecordImageUrl", docType: "criminalRecord" },
-                      { src: values.insuranceCardImageUrl, label: "Tarjeta de Seguro", field: "insuranceCardImageUrl", docType: "insuranceCard" },
-                      { src: values.vehicleRegistrationImageUrl, label: "Tarjeta Circulación", field: "vehicleRegistrationImageUrl", docType: "vehicleRegistration" },
+                      { src: values.profileImageUrl, label: t("DUI / Identidad", "National ID (DUI)"), field: "profileImageUrl", docType: "identityDocument" },
+                      { src: values.licenseImageUrl, label: t("Licencia", "Driver's License"), field: "licenseImageUrl", docType: "driversLicense" },
+                      { src: values.criminalRecordImageUrl, label: t("Antecedentes (PNC)", "Police Clearance (PNC)"), field: "criminalRecordImageUrl", docType: "criminalRecord" },
+                      { src: values.insuranceCardImageUrl, label: t("Tarjeta de Seguro", "Insurance Card"), field: "insuranceCardImageUrl", docType: "insuranceCard" },
+                      { src: values.vehicleRegistrationImageUrl, label: t("Tarjeta Circulación", "Vehicle Registration"), field: "vehicleRegistrationImageUrl", docType: "vehicleRegistration" },
                     ].map((img, index) => {
                       const matchedDoc = findMembershipDoc(img.docType);
                       const docStatus = matchedDoc?.status || "";
@@ -488,12 +525,12 @@ const EditDriverModal: React.FC<EditDriverModalProps> = ({
                             <Chip
                               label={
                                 isAccepted
-                                  ? "Aceptado"
+                                  ? t("Aceptado", "Accepted")
                                   : isRejected
-                                  ? "Rechazado"
+                                  ? t("Rechazado", "Rejected")
                                   : matchedDoc
-                                  ? "Pendiente"
-                                  : "Sin registro"
+                                  ? t("Pendiente", "Pending")
+                                  : t("Sin registro", "Not uploaded")
                               }
                               color={
                                 isAccepted
@@ -529,7 +566,7 @@ const EditDriverModal: React.FC<EditDriverModalProps> = ({
                                 onClick={() => handleReviewDocument(img.docType, "accepted")}
                                 sx={{ fontSize: "0.7rem", py: 0.25, minWidth: 0 }}
                               >
-                                Aceptar
+                                {t("Aceptar", "Accept")}
                               </Button>
                               <Button
                                 variant={isRejected ? "contained" : "outlined"}
@@ -540,7 +577,7 @@ const EditDriverModal: React.FC<EditDriverModalProps> = ({
                                 onClick={() => handleReviewDocument(img.docType, "rejected")}
                                 sx={{ fontSize: "0.7rem", py: 0.25, minWidth: 0 }}
                               >
-                                Rechazar
+                                {t("Rechazar", "Reject")}
                               </Button>
                             </Box>
                           )}
@@ -554,7 +591,7 @@ const EditDriverModal: React.FC<EditDriverModalProps> = ({
                                 startIcon={uploadingField === img.field ? <CircularProgress size={16} /> : null}
                                 fullWidth
                               >
-                                {uploadingField === img.field ? "Subiendo..." : "Subir"}
+                                {uploadingField === img.field ? t("Subiendo...", "Uploading...") : t("Subir", "Upload")}
                                 <input
                                   type="file"
                                   accept="image/*"
@@ -573,13 +610,13 @@ const EditDriverModal: React.FC<EditDriverModalProps> = ({
                 {/* Editable Driver Data Column */}
                 <Grid size={{ xs: 12, md: 6 }}>
                   <Typography variant="h6" gutterBottom>
-                    Datos del Vehículo y Conductor (Editables)
+                    {t("Datos del Vehículo y Conductor (Editables)", "Driver & Vehicle Details (Editable)")}
                   </Typography>
                   <Box sx={{ display: "flex", flexDirection: "column", gap: 2 }}>
                     <Field
                       name="dniNumber"
                       as={TextField}
-                      label="Número de identificación"
+                      label={t("Número de identificación", "ID Number (DUI)")}
                       fullWidth
                       error={touched.dniNumber && !!errors.dniNumber}
                       helperText={<ErrorMessage name="dniNumber" />}
@@ -588,7 +625,7 @@ const EditDriverModal: React.FC<EditDriverModalProps> = ({
                     <Field
                       name="licensePlate"
                       as={TextField}
-                      label="Placa del Vehículo"
+                      label={t("Placa del Vehículo", "Vehicle Plate")}
                       fullWidth
                       error={touched.licensePlate && !!errors.licensePlate}
                       helperText={<ErrorMessage name="licensePlate" />}
@@ -597,7 +634,7 @@ const EditDriverModal: React.FC<EditDriverModalProps> = ({
                     <Field
                       name="phoneNumber"
                       as={TextField}
-                      label="Teléfono"
+                      label={t("Teléfono", "Phone Number")}
                       fullWidth
                       error={touched.phoneNumber && !!errors.phoneNumber}
                       helperText={<ErrorMessage name="phoneNumber" />}
@@ -606,7 +643,7 @@ const EditDriverModal: React.FC<EditDriverModalProps> = ({
                     <Field
                       name="vehicleBrand"
                       as={TextField}
-                      label="Marca del Vehículo"
+                      label={t("Marca del Vehículo", "Vehicle Make")}
                       fullWidth
                       error={touched.vehicleBrand && !!errors.vehicleBrand}
                       helperText={<ErrorMessage name="vehicleBrand" />}
@@ -615,7 +652,7 @@ const EditDriverModal: React.FC<EditDriverModalProps> = ({
                     <Field
                       name="vehicleModel"
                       as={TextField}
-                      label="Modelo del Vehículo"
+                      label={t("Modelo del Vehículo", "Vehicle Model")}
                       fullWidth
                       error={touched.vehicleModel && !!errors.vehicleModel}
                       helperText={<ErrorMessage name="vehicleModel" />}
@@ -630,7 +667,7 @@ const EditDriverModal: React.FC<EditDriverModalProps> = ({
                           name="verificationStatus"
                         />
                       }
-                      label="Marcar como Verificado"
+                      label={t("Marcar como Verificado", "Mark as Verified")}
                     />
                     )}
                   </Box>
@@ -640,9 +677,9 @@ const EditDriverModal: React.FC<EditDriverModalProps> = ({
             <DialogActions sx={{ p: 3 }}>
               {!isEditing ? (
                 <>
-                  <Button onClick={onClose} variant="outlined">Cerrar</Button>
+                  <Button onClick={onClose} variant="outlined">{t("Cerrar", "Close")}</Button>
                   <Button onClick={() => setIsEditing(true)} variant="contained" color="primary">
-                    Editar
+                    {t("Editar", "Edit")}
                   </Button>
                 </>
               ) : (
@@ -654,15 +691,15 @@ const EditDriverModal: React.FC<EditDriverModalProps> = ({
                       onClose();
                     }
                   }} variant="outlined">
-                    Cancelar
+                    {t("Cancelar", "Cancel")}
                   </Button>
                   {!readOnly && (
                     <Button color="error" onClick={() => setIsConfirmOpen(true)} variant="outlined">
-                      Rechazar Conductor
+                      {t("Rechazar Conductor", "Reject Driver")}
                     </Button>
                   )}
                   <Button type="submit" variant="contained" color="primary">
-                    Guardar Cambios
+                    {t("Guardar Cambios", "Save Changes")}
                   </Button>
                 </>
               )}
@@ -674,7 +711,11 @@ const EditDriverModal: React.FC<EditDriverModalProps> = ({
         open={isConfirmOpen}
         onClose={() => setIsConfirmOpen(false)}
         onConfirm={handleDeleteConfirm}
-        itemName={userData ? `${userData.firstName || ''} ${userData.lastName || ''}`.trim() : "Conductor sin verificar"}
+        itemName={
+          userData
+            ? `${userData.firstName || ''} ${userData.lastName || ''}`.trim()
+            : t("Conductor sin verificar", "Unverified driver")
+        }
         itemType="conductor"
       />
     </Dialog>

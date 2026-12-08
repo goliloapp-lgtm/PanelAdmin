@@ -9,6 +9,7 @@ import {
 } from "@mui/material";
 import { IconMapPin, IconX } from "@tabler/icons-react";
 import { loadGoogleMapsScript } from "@/utils/googleMaps";
+import { useLanguage } from "@/contexts/LanguageContext";
 
 export interface AddressSelection {
   address: string;
@@ -34,7 +35,7 @@ interface Props {
 export default function GoogleAddressAutocomplete({
   value,
   isVerified,
-  placeholder = "Buscar dirección o punto de referencia en El Salvador...",
+  placeholder,
   label,
   required = false,
   disabled = false,
@@ -42,6 +43,13 @@ export default function GoogleAddressAutocomplete({
   fullWidth = true,
   size = "small",
 }: Props) {
+  const { t } = useLanguage();
+  const resolvedPlaceholder =
+    placeholder ??
+    t(
+      "Buscar dirección o punto de referencia en El Salvador...",
+      "Search address or landmark in El Salvador..."
+    );
   const inputRef = useRef<HTMLInputElement>(null);
   const autocompleteRef = useRef<google.maps.places.Autocomplete | null>(null);
   const onChangeRef = useRef(onChange);
@@ -157,7 +165,7 @@ export default function GoogleAddressAutocomplete({
       onChange={handleInputChange}
       onKeyDown={handleKeyDown}
       label={label}
-      placeholder={placeholder}
+      placeholder={resolvedPlaceholder}
       required={required}
       disabled={disabled}
       fullWidth={fullWidth}
@@ -165,7 +173,10 @@ export default function GoogleAddressAutocomplete({
       color={showUnverifiedWarning ? "warning" : "primary"}
       helperText={
         showUnverifiedWarning
-          ? "Selecciona una sugerencia de la lista desplegable de Google Maps para validar la dirección."
+          ? t(
+              "Selecciona una sugerencia de la lista desplegable de Google Maps para validar la dirección.",
+              "Select a suggestion from the Google Maps dropdown list to validate the address."
+            )
           : undefined
       }
       InputProps={{

@@ -1,3 +1,5 @@
+'use client';
+
 import React, { useState, useEffect } from "react";
 import {
   Dialog,
@@ -19,6 +21,7 @@ import { Employee } from "./ListEmployees";
 import { getFirestore, collection, getDocs } from "firebase/firestore";
 import { firebaseApp } from "@/utils/firebase";
 import toast from "react-hot-toast";
+import { useLanguage } from "@/contexts/LanguageContext";
 
 interface EditEmployeeModalProps {
   open: boolean;
@@ -39,10 +42,27 @@ const EditEmployeeModal: React.FC<EditEmployeeModalProps> = ({
   employee,
   onUpdate,
 }) => {
+  const { t } = useLanguage();
   const [selectedRoleId, setSelectedRoleId] = useState<string>("");
   const [roles, setRoles] = useState<RoleDoc[]>([]);
   const [loadingRoles, setLoadingRoles] = useState(false);
   const [saving, setSaving] = useState(false);
+
+  const getRoleLabel = (r: RoleDoc) => {
+    const key = (r.id || r.name || "").toLowerCase();
+    if (key === "admin") return "ADMIN";
+    if (key === "operaciones") return t("OPERACIONES", "OPERATIONS");
+    if (key === "atencion_cliente") return t("ATENCIÓN AL CLIENTE", "CUSTOMER SUPPORT");
+    return r.name.toUpperCase();
+  };
+
+  const getRoleDescription = (r: RoleDoc) => {
+    const key = (r.id || r.name || "").toLowerCase();
+    if (key === "admin") return t("Administrador General", "General Administrator");
+    if (key === "operaciones") return t("Operaciones y Despacho", "Operations & Dispatch");
+    if (key === "atencion_cliente") return t("Atención al Cliente", "Customer Support");
+    return r.description;
+  };
 
   useEffect(() => {
     if (open) {
@@ -63,7 +83,7 @@ const EditEmployeeModal: React.FC<EditEmployeeModalProps> = ({
           setRoles(fetchedRoles);
         } catch (error) {
           console.error("Error fetching roles:", error);
-          toast.error("Error al cargar roles disponibles");
+          toast.error(t("Error al cargar roles disponibles", "Error loading available roles"));
         } finally {
           setLoadingRoles(false);
         }
@@ -74,7 +94,7 @@ const EditEmployeeModal: React.FC<EditEmployeeModalProps> = ({
         setSelectedRoleId(employee.roleId || "");
       }
     }
-  }, [open, employee]);
+  }, [open, employee, t]);
 
   if (!employee) return null;
 
@@ -84,12 +104,14 @@ const EditEmployeeModal: React.FC<EditEmployeeModalProps> = ({
       // If selectedRoleId is empty or "remove", set role field to empty string in db
       const newRoleValue = selectedRoleId === "remove" || !selectedRoleId ? "" : selectedRoleId;
       await updateUser(employee.id, { role: newRoleValue });
-      toast.success("Rol actualizado con éxito");
+      toast.success(t("Rol actualizado con éxito", "Role updated successfully"));
       onUpdate();
       onClose();
     } catch (error) {
       console.error("Error updating employee role:", error);
-      toast.error("Ocurrió un error al actualizar el rol");
+      toast.error(
+        t("Ocurrió un error al actualizar el rol", "An error occurred while updating the role")
+      );
     } finally {
       setSaving(false);
     }
@@ -97,25 +119,25 @@ const EditEmployeeModal: React.FC<EditEmployeeModalProps> = ({
 
   return (
     <Dialog open={open} onClose={onClose} maxWidth="sm" fullWidth>
-      <DialogTitle>Gestionar Rol de Empleado</DialogTitle>
+      <DialogTitle>{t("Gestionar Rol de Empleado", "Manage Employee Role")}</DialogTitle>
       <DialogContent>
         <Box sx={{ display: "flex", flexDirection: "column", gap: 2.5, mt: 2 }}>
           <TextField
-            label="Nombre"
+            label={t("Nombre", "Name")}
             value={`${employee.firstName} ${employee.lastName}`}
             InputProps={{ readOnly: true }}
             variant="filled"
             fullWidth
           />
           <TextField
-            label="Email"
+            label={t("Email", "Email")}
             value={employee.email}
             InputProps={{ readOnly: true }}
             variant="filled"
             fullWidth
           />
           <TextField
-            label="Teléfono"
+            label={t("Teléfono", "Phone")}
             value={employee.phone}
             InputProps={{ readOnly: true }}
             variant="filled"
@@ -123,27 +145,30 @@ const EditEmployeeModal: React.FC<EditEmployeeModalProps> = ({
           />
 
           <FormControl fullWidth variant="outlined">
-            <InputLabel id="role-select-label">Rol del Empleado</InputLabel>
+            <InputLabel id="role-select-label">{t("Rol del Empleado", "Employee Role")}</InputLabel>
             {loadingRoles ? (
               <Box sx={{ display: "flex", alignItems: "center", p: 1.5 }}>
                 <CircularProgress size={20} sx={{ mr: 1 }} />
-                <Typography variant="body2">Cargando roles...</Typography>
+                <Typography variant="body2">{t("Cargando roles...", "Loading roles...")}</Typography>
               </Box>
             ) : (
               <Select
                 labelId="role-select-label"
                 value={selectedRoleId}
                 onChange={(e) => setSelectedRoleId(e.target.value)}
-                label="Rol del Empleado"
+                label={t("Rol del Empleado", "Employee Role")}
               >
                 <MenuItem value="remove">
-                  <em>Sin Rol (Remover)</em>
+                  <em>{t("Sin Rol (Remover)", "No Role (Remove)")}</em>
                 </MenuItem>
-                {roles.map((r) => (
-                  <MenuItem key={r.id} value={r.id}>
-                    {r.name.toUpperCase()} {r.description ? `(${r.description})` : ""}
-                  </MenuItem>
-                ))}
+                {roles.map((r) => {
+                  const desc = getRoleDescription(r);
+                  return (
+                    <MenuItem key={r.id} value={r.id}>
+                      {getRoleLabel(r)} {desc ? `(${desc})` : ""}
+                    </MenuItem>
+                  );
+                })}
               </Select>
             )}
           </FormControl>
@@ -151,7 +176,7 @@ const EditEmployeeModal: React.FC<EditEmployeeModalProps> = ({
       </DialogContent>
       <DialogActions sx={{ p: 2.5 }}>
         <Button onClick={onClose} disabled={saving} variant="outlined">
-          Cancelar
+          {t("Cancelar", "Cancel")}
         </Button>
         <Button
           onClick={handleSave}
@@ -159,7 +184,7 @@ const EditEmployeeModal: React.FC<EditEmployeeModalProps> = ({
           color="primary"
           disabled={saving || loadingRoles}
         >
-          {saving ? "Guardando..." : "Guardar Cambios"}
+          {saving ? t("Guardando...", "Saving...") : t("Guardar Cambios", "Save Changes")}
         </Button>
       </DialogActions>
     </Dialog>

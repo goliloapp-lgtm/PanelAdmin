@@ -30,8 +30,10 @@ import {
   getEmailVerificationStatusCallable,
 } from "@/utils/functions";
 import toast from "react-hot-toast";
+import { useLanguage } from "@/contexts/LanguageContext";
 
 export default function MaintenancePage() {
+  const { isEn, t } = useLanguage();
   // General states
   const [loadingAction, setLoadingAction] = useState<string | null>(null);
   
@@ -67,10 +69,10 @@ export default function MaintenancePage() {
     try {
       const res = await runCleanupOnDemandCallable();
       setCleanupResult(res.data);
-      toast.success("Limpieza completa ejecutada con éxito");
+      toast.success(t("Limpieza completa ejecutada con éxito", "Full cleanup completed successfully"));
     } catch (err: any) {
       console.error(err);
-      toast.error(`Error al ejecutar limpieza completa: ${err.message || err}`);
+      toast.error(`${t("Error al ejecutar limpieza completa", "Error running full cleanup")}: ${err.message || err}`);
     } finally {
       setLoadingAction(null);
     }
@@ -82,10 +84,10 @@ export default function MaintenancePage() {
     try {
       const res = await cleanupRideRequestsOnlyCallable();
       setCleanupResult(res.data);
-      toast.success("Limpieza de viajes completada");
+      toast.success(t("Limpieza de viajes completada", "Trips cleanup completed"));
     } catch (err: any) {
       console.error(err);
-      toast.error(`Error al limpiar viajes: ${err.message || err}`);
+      toast.error(`${t("Error al limpiar viajes", "Error cleaning up trips")}: ${err.message || err}`);
     } finally {
       setLoadingAction(null);
     }
@@ -97,10 +99,10 @@ export default function MaintenancePage() {
     try {
       const res = await cleanupInactiveDriversOnlyCallable();
       setCleanupResult(res.data);
-      toast.success("Limpieza de conductores inactivos completada");
+      toast.success(t("Limpieza de conductores inactivos completada", "Inactive drivers cleanup completed"));
     } catch (err: any) {
       console.error(err);
-      toast.error(`Error al limpiar conductores: ${err.message || err}`);
+      toast.error(`${t("Error al limpiar conductores", "Error cleaning up drivers")}: ${err.message || err}`);
     } finally {
       setLoadingAction(null);
     }
@@ -116,15 +118,15 @@ export default function MaintenancePage() {
         displayName: welcomeName || undefined,
       });
       if (res.data.success) {
-        toast.success(res.data.message || "Correo de bienvenida enviado!");
+        toast.success(res.data.message || t("¡Correo de bienvenida enviado!", "Welcome email sent!"));
         setWelcomeEmail("");
         setWelcomeName("");
       } else {
-        toast.error(res.data.message || "Ocurrió un error al enviar el correo");
+        toast.error(res.data.message || t("Ocurrió un error al enviar el correo", "An error occurred while sending the email"));
       }
     } catch (err: any) {
       console.error(err);
-      toast.error(`Error: ${err.message || err}`);
+      toast.error(`${t("Error", "Error")}: ${err.message || err}`);
     } finally {
       setLoadingAction(null);
     }
@@ -139,15 +141,15 @@ export default function MaintenancePage() {
         email: verifyEmail,
       });
       if (res.data.success) {
-        toast.success(res.data.message || "Código de verificación enviado!");
+        toast.success(res.data.message || t("¡Código de verificación enviado!", "Verification code sent!"));
         setCheckEmail(verifyEmail); // Prefill checking form
         setVerifyEmail("");
       } else {
-        toast.error(res.data.message || "Error al solicitar el código");
+        toast.error(res.data.message || t("Error al solicitar el código", "Error requesting code"));
       }
     } catch (err: any) {
       console.error(err);
-      toast.error(`Error: ${err.message || err}`);
+      toast.error(`${t("Error", "Error")}: ${err.message || err}`);
     } finally {
       setLoadingAction(null);
     }
@@ -163,14 +165,14 @@ export default function MaintenancePage() {
         code: checkCode,
       });
       if (res.data.success) {
-        toast.success(res.data.message || "Código verificado y correo marcado con éxito!");
+        toast.success(res.data.message || t("¡Código verificado y correo marcado con éxito!", "Code verified and email marked successfully!"));
         setCheckCode("");
       } else {
-        toast.error(res.data.message || "Error al verificar código");
+        toast.error(res.data.message || t("Error al verificar código", "Error verifying code"));
       }
     } catch (err: any) {
       console.error(err);
-      toast.error(`Error: ${err.message || err}`);
+      toast.error(`${t("Error", "Error")}: ${err.message || err}`);
     } finally {
       setLoadingAction(null);
     }
@@ -186,10 +188,10 @@ export default function MaintenancePage() {
         userId: statusUserId,
       });
       setVerificationStatus(res.data);
-      toast.success("Estado de verificación recuperado");
+      toast.success(t("Estado de verificación recuperado", "Verification status retrieved"));
     } catch (err: any) {
       console.error(err);
-      toast.error(`Error al recuperar estado: ${err.message || err}`);
+      toast.error(`${t("Error al recuperar estado", "Error retrieving status")}: ${err.message || err}`);
     } finally {
       setLoadingAction(null);
     }
@@ -197,13 +199,19 @@ export default function MaintenancePage() {
 
   return (
     <AuthGuard>
-      <PageContainer title="Mantenimiento de Datos" description="Operaciones de limpieza y simulador de correos">
+      <PageContainer
+        title={t("Mantenimiento de Datos", "Data Maintenance")}
+        description={t("Operaciones de limpieza y simulador de correos", "Cleanup operations and email simulator")}
+      >
         <Box sx={{ mt: 2 }}>
           <Typography variant="h4" fontWeight="700" sx={{ mb: 1 }}>
-            Mantenimiento y Control
+            {t("Mantenimiento y Control", "Maintenance & Control")}
           </Typography>
           <Typography variant="body1" color="textSecondary" sx={{ mb: 4 }}>
-            Ejecuta las Cloud Functions de limpieza para liberar espacio de ride requests antiguos y conductores inactivos, o simula y diagnostica los correos y verificaciones.
+            {t(
+              "Ejecuta las Cloud Functions de limpieza para liberar espacio de ride requests antiguos y conductores inactivos, o simula y diagnostica los correos y verificaciones.",
+              "Run cleanup Cloud Functions to free space from old ride requests and inactive drivers, or simulate and diagnose emails and verifications."
+            )}
           </Typography>
 
           <Grid container spacing={3}>
@@ -212,10 +220,13 @@ export default function MaintenancePage() {
               <Card sx={{ height: '100%' }}>
                 <CardContent sx={{ p: 4 }}>
                   <Typography variant="h5" fontWeight="600" sx={{ mb: 2 }}>
-                    Limpieza de Base de Datos
+                    {t("Limpieza de Base de Datos", "Database Cleanup")}
                   </Typography>
                   <Typography variant="body2" color="textSecondary" sx={{ mb: 3 }}>
-                    Estas operaciones remueven registros obsoletos del Realtime Database y actualizan el estado de actividad de los conductores en Firestore.
+                    {t(
+                      "Estas operaciones remueven registros obsoletos del Realtime Database y actualizan el estado de actividad de los conductores en Firestore.",
+                      "These operations remove stale records from Realtime Database and update driver activity status in Firestore."
+                    )}
                   </Typography>
 
                   <Stack spacing={2} sx={{ mb: 4 }}>
@@ -230,7 +241,7 @@ export default function MaintenancePage() {
                       {loadingAction === "full-cleanup" ? (
                         <CircularProgress size={24} color="inherit" />
                       ) : (
-                        "Ejecutar Limpieza Completa (Bajo Demanda)"
+                        t("Ejecutar Limpieza Completa (Bajo Demanda)", "Run Full Cleanup (On Demand)")
                       )}
                     </Button>
 
@@ -245,7 +256,7 @@ export default function MaintenancePage() {
                       {loadingAction === "trips-cleanup" ? (
                         <CircularProgress size={20} color="inherit" />
                       ) : (
-                        "Limpiar Solo Ride Requests Completados"
+                        t("Limpiar Solo Ride Requests Completados", "Clean Completed Ride Requests Only")
                       )}
                     </Button>
 
@@ -260,7 +271,7 @@ export default function MaintenancePage() {
                       {loadingAction === "drivers-cleanup" ? (
                         <CircularProgress size={20} color="inherit" />
                       ) : (
-                        "Limpiar Conductores Inactivos (+ Firestore)"
+                        t("Limpiar Conductores Inactivos (+ Firestore)", "Clean Inactive Drivers (+ Firestore)")
                       )}
                     </Button>
                   </Stack>
@@ -269,7 +280,7 @@ export default function MaintenancePage() {
 
                   <Box sx={{ mt: 3 }}>
                     <Typography variant="subtitle1" fontWeight="600" sx={{ mb: 1 }}>
-                      Resultado de la Última Ejecución
+                      {t("Resultado de la Última Ejecución", "Last Execution Result")}
                     </Typography>
                     {cleanupResult ? (
                       <Alert severity={cleanupResult.success ? "success" : "error"} sx={{ mt: 1 }}>
@@ -279,17 +290,17 @@ export default function MaintenancePage() {
                         {cleanupResult.success && (
                           <Box sx={{ mt: 1 }}>
                             <Typography variant="caption" display="block">
-                              • Solicitudes de viajes eliminadas: {cleanupResult.tripsCleaned ?? 0}
+                              • {t("Solicitudes de viajes eliminadas", "Ride requests removed")}: {cleanupResult.tripsCleaned ?? 0}
                             </Typography>
                             <Typography variant="caption" display="block">
-                              • Conductores limpiados de RTDB y desactivados en Firestore: {cleanupResult.driversCleaned ?? 0}
+                              • {t("Conductores limpiados de RTDB y desactivados en Firestore", "Drivers cleaned from RTDB and deactivated in Firestore")}: {cleanupResult.driversCleaned ?? 0}
                             </Typography>
                           </Box>
                         )}
                       </Alert>
                     ) : (
                       <Typography variant="body2" color="textSecondary" sx={{ fontStyle: 'italic' }}>
-                        No se ha ejecutado ninguna limpieza en esta sesión.
+                        {t("No se ha ejecutado ninguna limpieza en esta sesión.", "No cleanup has been run in this session.")}
                       </Typography>
                     )}
                   </Box>
@@ -302,21 +313,24 @@ export default function MaintenancePage() {
               <Card>
                 <CardContent sx={{ p: 4 }}>
                   <Typography variant="h5" fontWeight="600" sx={{ mb: 2 }}>
-                    Pruebas y Diagnóstico de Correos
+                    {t("Pruebas y Diagnóstico de Correos", "Email Testing & Diagnostics")}
                   </Typography>
                   <Typography variant="body2" color="textSecondary" sx={{ mb: 3 }}>
-                    Monitorea y prueba los flujos de correo electrónico y de verificación para usuarios (pasajeros/conductores).
+                    {t(
+                      "Monitorea y prueba los flujos de correo electrónico y de verificación para usuarios (pasajeros/conductores).",
+                      "Monitor and test email and verification flows for users (passengers/drivers)."
+                    )}
                   </Typography>
 
                   {/* Welcome Email Simulator */}
                   <Typography variant="subtitle1" fontWeight="600" sx={{ mb: 1, mt: 1 }}>
-                    1. Simular Envío de Correo de Bienvenida
+                    {t("1. Simular Envío de Correo de Bienvenida", "1. Simulate Welcome Email Send")}
                   </Typography>
                   <Box component="form" onSubmit={handleSendWelcome} sx={{ display: 'flex', flexDirection: 'column', gap: 2, mb: 4 }}>
                     <Grid container spacing={2}>
                       <Grid size={{ xs: 12, sm: 6 }}>
                         <TextField
-                          label="Correo electrónico"
+                          label={t("Correo electrónico", "Email address")}
                           size="small"
                           fullWidth
                           value={welcomeEmail}
@@ -327,7 +341,7 @@ export default function MaintenancePage() {
                       </Grid>
                       <Grid size={{ xs: 12, sm: 6 }}>
                         <TextField
-                          label="Nombre (opcional)"
+                          label={t("Nombre (opcional)", "Name (optional)")}
                           size="small"
                           fullWidth
                           value={welcomeName}
@@ -337,14 +351,14 @@ export default function MaintenancePage() {
                     </Grid>
                     <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                       <FormControl size="small" sx={{ minWidth: 120 }}>
-                        <InputLabel>Idioma</InputLabel>
+                        <InputLabel>{t("Idioma", "Language")}</InputLabel>
                         <Select
                           value={welcomeLocale}
-                          label="Idioma"
+                          label={t("Idioma", "Language")}
                           onChange={(e) => setWelcomeLocale(e.target.value as any)}
                         >
-                          <MenuItem value="es">Español</MenuItem>
-                          <MenuItem value="en">Inglés</MenuItem>
+                          <MenuItem value="es">{t("Español", "Spanish")}</MenuItem>
+                          <MenuItem value="en">{t("Inglés", "English")}</MenuItem>
                         </Select>
                       </FormControl>
                       <Button
@@ -354,7 +368,7 @@ export default function MaintenancePage() {
                         disabled={loadingAction !== null}
                         size="medium"
                       >
-                        {loadingAction === "welcome-email" ? <CircularProgress size={20} /> : "Enviar Correo"}
+                        {loadingAction === "welcome-email" ? <CircularProgress size={20} /> : t("Enviar Correo", "Send Email")}
                       </Button>
                     </Box>
                   </Box>
@@ -363,13 +377,13 @@ export default function MaintenancePage() {
 
                   {/* Verification Code Requester */}
                   <Typography variant="subtitle1" fontWeight="600" sx={{ mb: 1 }}>
-                    2. Enviar Código de Verificación de Correo (15 min TTL)
+                    {t("2. Enviar Código de Verificación de Correo (15 min TTL)", "2. Send Email Verification Code (15 min TTL)")}
                   </Typography>
                   <Box component="form" onSubmit={handleRequestVerification} sx={{ display: 'flex', flexDirection: 'column', gap: 2, mb: 4 }}>
                     <Grid container spacing={2}>
                       <Grid size={{ xs: 12, sm: 8 }}>
                         <TextField
-                          label="Correo a verificar"
+                          label={t("Correo a verificar", "Email to verify")}
                           size="small"
                           fullWidth
                           value={verifyEmail}
@@ -380,14 +394,14 @@ export default function MaintenancePage() {
                       </Grid>
                       <Grid size={{ xs: 12, sm: 4 }}>
                         <FormControl size="small" fullWidth>
-                          <InputLabel>Idioma</InputLabel>
+                          <InputLabel>{t("Idioma", "Language")}</InputLabel>
                           <Select
                             value={verifyLocale}
-                            label="Idioma"
+                            label={t("Idioma", "Language")}
                             onChange={(e) => setVerifyLocale(e.target.value as any)}
                           >
-                            <MenuItem value="es">Español</MenuItem>
-                            <MenuItem value="en">Inglés</MenuItem>
+                            <MenuItem value="es">{t("Español", "Spanish")}</MenuItem>
+                            <MenuItem value="en">{t("Inglés", "English")}</MenuItem>
                           </Select>
                         </FormControl>
                       </Grid>
@@ -399,7 +413,7 @@ export default function MaintenancePage() {
                         color="primary"
                         disabled={loadingAction !== null}
                       >
-                        {loadingAction === "request-verification" ? <CircularProgress size={20} /> : "Enviar Código"}
+                        {loadingAction === "request-verification" ? <CircularProgress size={20} /> : t("Enviar Código", "Send Code")}
                       </Button>
                     </Box>
                   </Box>
@@ -408,13 +422,13 @@ export default function MaintenancePage() {
 
                   {/* Verification Code Tester */}
                   <Typography variant="subtitle1" fontWeight="600" sx={{ mb: 1 }}>
-                    3. Validar Código de Correo e Iniciar Verificación
+                    {t("3. Validar Código de Correo e Iniciar Verificación", "3. Validate Email Code & Start Verification")}
                   </Typography>
                   <Box component="form" onSubmit={handleVerifyCode} sx={{ display: 'flex', flexDirection: 'column', gap: 2, mb: 4 }}>
                     <Grid container spacing={2}>
                       <Grid size={{ xs: 12, sm: 7 }}>
                         <TextField
-                          label="Correo electrónico"
+                          label={t("Correo electrónico", "Email address")}
                           size="small"
                           fullWidth
                           value={checkEmail}
@@ -425,7 +439,7 @@ export default function MaintenancePage() {
                       </Grid>
                       <Grid size={{ xs: 12, sm: 5 }}>
                         <TextField
-                          label="Código de 6 dígitos"
+                          label={t("Código de 6 dígitos", "6-digit code")}
                           size="small"
                           fullWidth
                           value={checkCode}
@@ -443,7 +457,7 @@ export default function MaintenancePage() {
                         disabled={loadingAction !== null}
                         sx={{ color: '#fff' }}
                       >
-                        {loadingAction === "verify-code" ? <CircularProgress size={20} /> : "Verificar e Iniciar"}
+                        {loadingAction === "verify-code" ? <CircularProgress size={20} /> : t("Verificar e Iniciar", "Verify & Start")}
                       </Button>
                     </Box>
                   </Box>
@@ -452,12 +466,12 @@ export default function MaintenancePage() {
 
                   {/* Status Checker */}
                   <Typography variant="subtitle1" fontWeight="600" sx={{ mb: 1 }}>
-                    4. Consultar Estado de Verificación de Correo
+                    {t("4. Consultar Estado de Verificación de Correo", "4. Check Email Verification Status")}
                   </Typography>
                   <Box component="form" onSubmit={handleCheckStatus} sx={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
                     <Box sx={{ display: 'flex', gap: 2 }}>
                       <TextField
-                        label="User ID (UID de Firebase)"
+                        label={t("User ID (UID de Firebase)", "User ID (Firebase UID)")}
                         size="small"
                         fullWidth
                         value={statusUserId}
@@ -470,19 +484,19 @@ export default function MaintenancePage() {
                         color="primary"
                         disabled={loadingAction !== null}
                       >
-                        {loadingAction === "check-status" ? <CircularProgress size={20} /> : "Consultar"}
+                        {loadingAction === "check-status" ? <CircularProgress size={20} /> : t("Consultar", "Check")}
                       </Button>
                     </Box>
                     {verificationStatus !== null && (
                       <Alert severity={verificationStatus.isVerified ? "success" : "warning"} sx={{ mt: 1 }}>
                         <Typography variant="body2" fontWeight="600">
                           {verificationStatus.isVerified
-                            ? "✅ El correo del usuario ya está VERIFICADO"
-                            : "⚠️ El correo del usuario NO está verificado"}
+                            ? t("✅ El correo del usuario ya está VERIFICADO", "✅ User email is VERIFIED")
+                            : t("⚠️ El correo del usuario NO está verificado", "⚠️ User email is NOT verified")}
                         </Typography>
                         {verificationStatus.isVerified && verificationStatus.verifiedAt && (
                           <Typography variant="caption" display="block" sx={{ mt: 0.5 }}>
-                            Fecha de verificación: {new Date(verificationStatus.verifiedAt).toLocaleString()}
+                            {t("Fecha de verificación", "Verified at")}: {new Date(verificationStatus.verifiedAt).toLocaleString(isEn ? "en-US" : "es-SV")}
                           </Typography>
                         )}
                       </Alert>

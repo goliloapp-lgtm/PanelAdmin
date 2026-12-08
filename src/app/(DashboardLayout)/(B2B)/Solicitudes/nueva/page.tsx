@@ -74,7 +74,7 @@ import { formatFriendlyError } from "@/utils/friendlyError";
 
 const NuevaSolicitudB2BPage = () => {
   const router = useRouter();
-  const { isEn } = useLanguage();
+  const { isEn, t } = useLanguage();
   const [companies, setCompanies] = useState<B2BCompany[]>([]);
   const [costCenters, setCostCenters] = useState<CostCenter[]>([]);
   const [travellers, setTravellers] = useState<B2BTraveller[]>([]);
@@ -107,10 +107,16 @@ const NuevaSolicitudB2BPage = () => {
     const limit = typeof cc.budgetLimit === "number" ? cc.budgetLimit : null;
     const money = (value: number): string =>
       `${value < 0 ? "-" : ""}$${Math.abs(value).toFixed(2)}`;
-    const usedText = `Consumido + reservado ${money(used)}`;
+    const usedText = t(
+      `Consumido + reservado ${money(used)}`,
+      `Spent + reserved ${money(used)}`
+    );
     return limit === null
-      ? `Sin techo definido · ${usedText}`
-      : `Techo ${money(limit)} · ${usedText} · Disponible ${money(limit - used)}`;
+      ? t(`Sin techo definido · ${usedText}`, `No cap set · ${usedText}`)
+      : t(
+          `Techo ${money(limit)} · ${usedText} · Disponible ${money(limit - used)}`,
+          `Cap ${money(limit)} · ${usedText} · Available ${money(limit - used)}`
+        );
   };
   const [travellerId, setTravellerId] = useState("");
   const [requestedByName, setRequestedByName] = useState("Coordinador Logístico SV");
@@ -255,7 +261,11 @@ const NuevaSolicitudB2BPage = () => {
             passengerCount: passengersCount,
             message: formatFriendlyError(
               err,
-              "No pudimos cargar las categorías disponibles para esta cantidad de pasajeros. Por favor intenta nuevamente o contáctanos por WhatsApp o teléfono."
+              t(
+                "No pudimos cargar las categorías disponibles para esta cantidad de pasajeros. Por favor intenta nuevamente o contáctanos por WhatsApp o teléfono.",
+                "Could not load available categories for this passenger count. Please try again or contact us via WhatsApp or phone."
+              ),
+              isEn
             ),
           });
         });
@@ -453,7 +463,12 @@ const NuevaSolicitudB2BPage = () => {
       const scheduledMs = new Date(scheduledDateTime).getTime();
       const requiredLeadMs = minAdvanceHours * 60 * 60 * 1000;
       if (isNaN(scheduledMs) || scheduledMs < nowMs) {
-        setError("La fecha y hora de salida de la reserva debe estar en el futuro.");
+        setError(
+          t(
+            "La fecha y hora de salida de la reserva debe estar en el futuro.",
+            "The booking departure date and time must be in the future."
+          )
+        );
         return;
       }
       // Asegurar que la hora programada cumpla la anticipación mínima de la empresa con margen de seguridad
@@ -464,21 +479,39 @@ const NuevaSolicitudB2BPage = () => {
       }
     }
     if (!selectedCompany) {
-      setError("Selecciona una empresa corporativa B2B.");
+      setError(
+        t(
+          "Selecciona una empresa corporativa B2B.",
+          "Select a B2B corporate company."
+        )
+      );
       return;
     }
     if (travellers.length === 0) {
       setError(
-        "La empresa seleccionada no tiene viajeros corporativos registrados. Registra un viajero en el catálogo de la empresa antes de solicitar un traslado."
+        t(
+          "La empresa seleccionada no tiene viajeros corporativos registrados. Registra un viajero en el catálogo de la empresa antes de solicitar un traslado.",
+          "The selected company has no registered corporate travellers. Register a traveller in the company directory before requesting a trip."
+        )
       );
       return;
     }
     if (!selectedTraveller || !travellerId) {
-      setError("Debes seleccionar un viajero registrado para la empresa.");
+      setError(
+        t(
+          "Debes seleccionar un viajero registrado para la empresa.",
+          "You must select a registered traveller for the company."
+        )
+      );
       return;
     }
     if (costCenters.length > 0 && !costCenterId && !selectedCostCenter) {
-      setError("Por favor selecciona un centro de costo de la lista desplegable.");
+      setError(
+        t(
+          "Por favor selecciona un centro de costo de la lista desplegable.",
+          "Please select a cost center from the dropdown list."
+        )
+      );
       return;
     }
     if (
@@ -486,22 +519,38 @@ const NuevaSolicitudB2BPage = () => {
       (!costCenterId || !costCenters.some((c) => c.id === costCenterId))
     ) {
       setError(
-        "La empresa tiene múltiples centros de costo. Debes seleccionar uno específico de la lista."
+        t(
+          "La empresa tiene múltiples centros de costo. Debes seleccionar uno específico de la lista.",
+          "The company has multiple cost centers. You must select a specific one from the list."
+        )
       );
       return;
     }
     if (!effectiveOneWayKm || effectiveOneWayKm <= 0 || isNaN(effectiveOneWayKm)) {
       setError(
-        "La distancia de la ruta debe ser mayor a 0 km. Por favor verifica los puntos de origen y destino o ingresa una distancia manual."
+        t(
+          "La distancia de la ruta debe ser mayor a 0 km. Por favor verifica los puntos de origen y destino o ingresa una distancia manual.",
+          "Route distance must be greater than 0 km. Please verify origin and destination points or enter a manual distance."
+        )
       );
       return;
     }
     if (!isImmediate && !platformReason.trim()) {
-      setError("El motivo de la operación por plataforma es obligatorio para auditoría (CF-86).");
+      setError(
+        t(
+          "El motivo de la operación por plataforma es obligatorio para auditoría (CF-86).",
+          "The platform operation reason is required for audit purposes (CF-86)."
+        )
+      );
       return;
     }
     if (platformReason.trim().length > 500) {
-      setError("El motivo de la operación no debe exceder los 500 caracteres.");
+      setError(
+        t(
+          "El motivo de la operación no debe exceder los 500 caracteres.",
+          "The operation reason must not exceed 500 characters."
+        )
+      );
       return;
     }
     if (
@@ -511,7 +560,10 @@ const NuevaSolicitudB2BPage = () => {
       !originCoord.lng
     ) {
       setError(
-        "Por favor selecciona una dirección real de la lista desplegable de Google Maps para el Punto de Origen."
+        t(
+          "Por favor selecciona una dirección real de la lista desplegable de Google Maps para el Punto de Origen.",
+          "Please select a valid address from the Google Maps dropdown for the Origin Point."
+        )
       );
       return;
     }
@@ -522,7 +574,10 @@ const NuevaSolicitudB2BPage = () => {
       !destinationCoord.lng
     ) {
       setError(
-        "Por favor selecciona una dirección real de la lista desplegable de Google Maps para el Punto de Destino."
+        t(
+          "Por favor selecciona una dirección real de la lista desplegable de Google Maps para el Punto de Destino.",
+          "Please select a valid address from the Google Maps dropdown for the Destination Point."
+        )
       );
       return;
     }
@@ -531,7 +586,10 @@ const NuevaSolicitudB2BPage = () => {
     );
     if (unverifiedStop) {
       setError(
-        "Por favor selecciona una dirección real de la lista desplegable de Google Maps para todas las paradas intermedias."
+        t(
+          "Por favor selecciona una dirección real de la lista desplegable de Google Maps para todas las paradas intermedias.",
+          "Please select a valid address from the Google Maps dropdown for all intermediate stops."
+        )
       );
       return;
     }
@@ -631,7 +689,12 @@ const NuevaSolicitudB2BPage = () => {
         reason: platformReason.trim(),
       });
 
-      toast.success("¡Solicitud de traslado corporativo registrada con éxito!");
+      toast.success(
+        t(
+          "¡Solicitud de traslado corporativo registrada con éxito!",
+          "Corporate trip request registered successfully!"
+        )
+      );
       router.push("/Solicitudes");
     } catch (err: any) {
       console.error("[Solicitudes/nueva] error al registrar:", err, err?.message, err?.details);
@@ -640,8 +703,15 @@ const NuevaSolicitudB2BPage = () => {
         formatFriendlyError(
           err,
           serverMsg
-            ? `No fue posible registrar la solicitud: ${serverMsg}`
-            : "No fue posible registrar la solicitud de traslado. Por favor intenta nuevamente."
+            ? t(
+                `No fue posible registrar la solicitud: ${serverMsg}`,
+                `Could not register request: ${serverMsg}`
+              )
+            : t(
+                "No fue posible registrar la solicitud de traslado. Por favor intenta nuevamente.",
+                "Could not register the trip request. Please try again."
+              ),
+          isEn
         )
       );
     } finally {
@@ -651,8 +721,14 @@ const NuevaSolicitudB2BPage = () => {
 
   return (
     <PageContainer
-      title="Nueva Solicitud de Traslado Corporativo | Lilo B2B"
-      description="Formulario de solicitud B2B con paradas intermedias, ida/vuelta, validación de pasajeros y tarifa automática El Salvador"
+      title={t(
+        "Nueva Solicitud de Traslado Corporativo | Lilo B2B",
+        "New Corporate Trip Request | Lilo B2B"
+      )}
+      description={t(
+        "Formulario de solicitud B2B con paradas intermedias, ida/vuelta, validación de pasajeros y tarifa automática El Salvador",
+        "B2B request form with intermediate stops, round trip, passenger validation, and automatic El Salvador pricing"
+      )}
     >
       <Box component="form" onSubmit={handleSubmit}>
         <Stack
@@ -667,14 +743,20 @@ const NuevaSolicitudB2BPage = () => {
               startIcon={<IconArrowLeft size={18} />}
               onClick={() => router.push("/Solicitudes")}
             >
-              Volver
+              {t("Volver", "Back")}
             </Button>
             <Box>
               <Typography variant="h4" fontWeight={700}>
-                Solicitar Traslado Corporativo (H2.4)
+                {t(
+                  "Solicitar Traslado Corporativo (H2.4)",
+                  "Request Corporate Trip (H2.4)"
+                )}
               </Typography>
               <Typography variant="body2" color="textSecondary">
-                Cálculo automático de distancia, paradas intermedias y tarifas oficiales B2B El Salvador
+                {t(
+                  "Cálculo automático de distancia, paradas intermedias y tarifas oficiales B2B El Salvador",
+                  "Automatic distance calculation, intermediate stops, and official El Salvador B2B tariffs"
+                )}
               </Typography>
             </Box>
           </Stack>
@@ -692,15 +774,21 @@ const NuevaSolicitudB2BPage = () => {
             <Stack spacing={3}>
               {/* 1. Empresa y Centro de Costo */}
               <DashboardCard
-                title="1. Empresa Corporativa, Techo de Consumo y Viajero Hospedado"
-                subtitle="Imputación presupuestaria (CF-23) y asignación a viajero registrado en `travellers` (LO-4.2)"
+                title={t(
+                  "1. Empresa Corporativa, Techo de Consumo y Viajero Hospedado",
+                  "1. Corporate Company, Spending Cap & Hosted Traveller"
+                )}
+                subtitle={t(
+                  "Imputación presupuestaria (CF-23) y asignación a viajero registrado en `travellers` (LO-4.2)",
+                  "Budget allocation (CF-23) and assignment to registered traveller in `travellers` (LO-4.2)"
+                )}
               >
                 <Grid container spacing={2.5}>
                   <Grid size={{ xs: 12, sm: 6 }}>
                     <TextField
                       select
                       fullWidth
-                      label="Empresa Corporativa B2B *"
+                      label={t("Empresa Corporativa B2B *", "B2B Corporate Company *")}
                       value={companyId}
                       onChange={(e) => setCompanyId(e.target.value)}
                     >
@@ -716,12 +804,15 @@ const NuevaSolicitudB2BPage = () => {
                     <TextField
                       select
                       fullWidth
-                      label="Límite / Centro de Costo *"
+                      label={t("Límite / Centro de Costo *", "Limit / Cost Center *")}
                       value={costCenterId}
                       onChange={(e) => setCostCenterId(e.target.value)}
                       helperText={
                         costCenters.length === 0
-                          ? "Sin centros de costo registrados (se resolverá automáticamente en servidor)"
+                          ? t(
+                              "Sin centros de costo registrados (se resolverá automáticamente en servidor)",
+                              "No registered cost centers (will be resolved automatically on server)"
+                            )
                           : selectedCostCenter
                           ? (
                               <span
@@ -733,17 +824,27 @@ const NuevaSolicitudB2BPage = () => {
                               >
                                 {describeCostCentreBalance(selectedCostCenter)}
                                 {exceedsAvailable
-                                  ? ` — la reserva ($${reservationAmount.toFixed(
-                                      2
-                                    )}) supera lo disponible`
+                                  ? t(
+                                      ` — la reserva ($${reservationAmount.toFixed(
+                                        2
+                                      )}) supera lo disponible`,
+                                      ` — booking ($${reservationAmount.toFixed(
+                                        2
+                                      )}) exceeds available balance`
+                                    )
                                   : ""}
                               </span>
                             )
-                          : "Elegí un centro de costo para ver su saldo"
+                          : t(
+                              "Elegí un centro de costo para ver su saldo",
+                              "Select a cost center to view its balance"
+                            )
                       }
                     >
                       {costCenters.length === 0 ? (
-                        <MenuItem value="">General Corporativo</MenuItem>
+                        <MenuItem value="">
+                          {t("General Corporativo", "Corporate General")}
+                        </MenuItem>
                       ) : (
                         costCenters.map((cc) => {
                           const hasLimit =
@@ -756,11 +857,17 @@ const NuevaSolicitudB2BPage = () => {
                             ? Number(cc.budgetLimit) - used
                             : null;
                           const limitText = hasLimit
-                            ? `Techo: $${Number(cc.budgetLimit).toFixed(2)} · Disponible: $${(available ?? 0).toFixed(2)}`
-                            : `SIN LÍMITE · Consumido + reservado: $${used.toFixed(2)}`;
+                            ? t(
+                                `Techo: $${Number(cc.budgetLimit).toFixed(2)} · Disponible: $${(available ?? 0).toFixed(2)}`,
+                                `Cap: $${Number(cc.budgetLimit).toFixed(2)} · Available: $${(available ?? 0).toFixed(2)}`
+                              )
+                            : t(
+                                `SIN LÍMITE · Consumido + reservado: $${used.toFixed(2)}`,
+                                `NO LIMIT · Spent + reserved: $${used.toFixed(2)}`
+                              );
                           return (
                             <MenuItem key={cc.id} value={cc.id}>
-                              {cc.department || cc.code || "Depto"} — {cc.name} ({limitText})
+                              {cc.department || cc.code || t("Depto", "Dept")} — {cc.name} ({limitText})
                             </MenuItem>
                           );
                         })
@@ -790,19 +897,25 @@ const NuevaSolicitudB2BPage = () => {
                         >
                           <Typography variant="caption" component="div">
                             <strong>
-                              Saldo disponible ({selectedCC.name}):{" "}
+                              {t("Saldo disponible", "Available balance")} ({selectedCC.name}):{" "}
                               {hasLimit
                                 ? `$${(available ?? 0).toFixed(2)} USD`
-                                : "Sin límite definido"}
+                                : t("Sin límite definido", "No limit set")}
                             </strong>
                             {" · "}
                             {hasLimit
-                              ? `Techo: $${Number(selectedCC.budgetLimit).toFixed(2)}`
-                              : "Techo: SIN LÍMITE"}
-                            {` · Consumido: $${spent.toFixed(2)} · Reservado: $${reserved.toFixed(2)}`}
+                              ? `${t("Techo", "Cap")}: $${Number(selectedCC.budgetLimit).toFixed(2)}`
+                              : t("Techo: SIN LÍMITE", "Cap: NO LIMIT")}
+                            {t(
+                              ` · Consumido: $${spent.toFixed(2)} · Reservado: $${reserved.toFixed(2)}`,
+                              ` · Spent: $${spent.toFixed(2)} · Reserved: $${reserved.toFixed(2)}`
+                            )}
                             {exceedsAvailable && (
                               <div style={{ color: "#C62828", fontWeight: 700, marginTop: 2 }}>
-                                Atención: Esta reserva estimada ($${reservationAmount.toFixed(2)}) supera el saldo disponible.
+                                {t(
+                                  `Atención: Esta reserva estimada ($${reservationAmount.toFixed(2)}) supera el saldo disponible.`,
+                                  `Warning: This estimated booking ($${reservationAmount.toFixed(2)}) exceeds the available balance.`
+                                )}
                               </div>
                             )}
                           </Typography>
@@ -816,12 +929,15 @@ const NuevaSolicitudB2BPage = () => {
                       select
                       fullWidth
                       required
-                      label="Viajero Hospedado (`travellers/{travellerId}`) *"
+                      label={t(
+                        "Viajero Hospedado (`travellers/{travellerId}`) *",
+                        "Hosted Traveller (`travellers/{travellerId}`) *"
+                      )}
                       value={travellerId}
                       onChange={(e) => {
                         const tId = e.target.value;
                         setTravellerId(tId);
-                        const found = travellers.find((t) => t.id === tId);
+                        const found = travellers.find((tr) => tr.id === tId);
                         if (found) {
                           if (found.phone) setPassengerPhone(found.phone);
                           setPassengerNamesInput(found.name);
@@ -830,20 +946,32 @@ const NuevaSolicitudB2BPage = () => {
                       error={!travellerId || travellers.length === 0}
                       helperText={
                         travellers.length === 0
-                          ? "Esta empresa no tiene viajeros registrados en el catálogo"
+                          ? t(
+                              "Esta empresa no tiene viajeros registrados en el catálogo",
+                              "This company has no travellers registered in the directory"
+                            )
                           : !travellerId
-                          ? "Selección obligatoria de viajero registrado"
+                          ? t(
+                              "Selección obligatoria de viajero registrado",
+                              "Selecting a registered traveller is required"
+                            )
                           : undefined
                       }
                     >
                       <MenuItem value="" disabled>
                         {travellers.length === 0
-                          ? "-- Sin viajeros registrados para esta empresa --"
-                          : "-- Selecciona un viajero corporativo * --"}
+                          ? t(
+                              "-- Sin viajeros registrados para esta empresa --",
+                              "-- No travellers registered for this company --"
+                            )
+                          : t(
+                              "-- Selecciona un viajero corporativo * --",
+                              "-- Select a corporate traveller * --"
+                            )}
                       </MenuItem>
-                      {travellers.map((t) => (
-                        <MenuItem key={t.id} value={t.id}>
-                          {t.name} ({t.department || t.employeeCode || "Corporativo"})
+                      {travellers.map((tr) => (
+                        <MenuItem key={tr.id} value={tr.id}>
+                          {tr.name} ({tr.department || tr.employeeCode || t("Corporativo", "Corporate")})
                         </MenuItem>
                       ))}
                     </TextField>
@@ -852,7 +980,10 @@ const NuevaSolicitudB2BPage = () => {
                   <Grid size={{ xs: 12, sm: 6 }}>
                     <TextField
                       fullWidth
-                      label="Solicitado por (Coordinador / Analista B2B)"
+                      label={t(
+                        "Solicitado por (Coordinador / Analista B2B)",
+                        "Requested by (Coordinator / B2B Analyst)"
+                      )}
                       value={requestedByName}
                       onChange={(e) => setRequestedByName(e.target.value)}
                     />
@@ -861,7 +992,10 @@ const NuevaSolicitudB2BPage = () => {
                   <Grid size={{ xs: 12, sm: 12 }}>
                     <TextField
                       fullWidth
-                      label="Teléfono de Contacto de Pasajeros (+503)"
+                      label={t(
+                        "Teléfono de Contacto de Pasajeros (+503)",
+                        "Passenger Contact Phone (+503)"
+                      )}
                       value={passengerPhone}
                       onChange={(e) => setPassengerPhone(e.target.value)}
                     />
@@ -873,12 +1007,21 @@ const NuevaSolicitudB2BPage = () => {
                       required
                       multiline
                       rows={2}
-                      label="Motivo de la Operación en Plataforma (CF-86) *"
-                      placeholder="Ej: Solicitud telefónica de la empresa para traslado de directivo..."
+                      label={t(
+                        "Motivo de la Operación en Plataforma (CF-86) *",
+                        "Platform Operation Reason (CF-86) *"
+                      )}
+                      placeholder={t(
+                        "Ej: Solicitud telefónica de la empresa para traslado de directivo...",
+                        "e.g. Company phone request for executive transfer..."
+                      )}
                       value={platformReason}
                       onChange={(e) => setPlatformReason(e.target.value)}
                       error={!isImmediate && !platformReason.trim()}
-                      helperText="Obligatorio para auditoría en operaciones creadas en nombre de la empresa aliada (máx 500 caracteres)."
+                      helperText={t(
+                        "Obligatorio para auditoría en operaciones creadas en nombre de la empresa aliada (máx 500 caracteres).",
+                        "Required for audit on operations created on behalf of the partner company (max 500 characters)."
+                      )}
                     />
                   </Grid>
                 </Grid>
@@ -886,8 +1029,14 @@ const NuevaSolicitudB2BPage = () => {
 
               {/* 2. Ruta: Origen, Paradas Intermedias y Destino */}
               <DashboardCard
-                title="2. Ruta: Origen, Paradas Intermedias y Destino"
-                subtitle="Selecciona puntos corporativos en El Salvador o personaliza la dirección exacta"
+                title={t(
+                  "2. Ruta: Origen, Paradas Intermedias y Destino",
+                  "2. Route: Origin, Intermediate Stops & Destination"
+                )}
+                subtitle={t(
+                  "Selecciona puntos corporativos en El Salvador o personaliza la dirección exacta",
+                  "Select corporate points in El Salvador or customize the exact address"
+                )}
                 action={
                   <Button
                     size="small"
@@ -895,7 +1044,7 @@ const NuevaSolicitudB2BPage = () => {
                     startIcon={<IconPlus size={16} />}
                     onClick={handleAddStop}
                   >
-                    Agregar Parada Intermedia
+                    {t("Agregar Parada Intermedia", "Add Intermediate Stop")}
                   </Button>
                 }
               >
@@ -904,11 +1053,14 @@ const NuevaSolicitudB2BPage = () => {
                   <Box>
                     <Stack direction="row" justifyContent="space-between" alignItems="center" mb={0.75}>
                       <Typography variant="subtitle2" fontWeight={700}>
-                        Punto de Origen *
+                        {t("Punto de Origen *", "Origin Point *")}
                       </Typography>
                     </Stack>
                     <GoogleAddressAutocomplete
-                      placeholder="Buscar dirección o punto de interés (ej. WTC, Sheraton, Hilton, Calle El Mirador...)"
+                      placeholder={t(
+                        "Buscar dirección o punto de interés (ej. WTC, Sheraton, Hilton, Calle El Mirador...)",
+                        "Search address or landmark (e.g. WTC, Sheraton, Hilton, Calle El Mirador...)"
+                      )}
                       value={originCoord.address}
                       isVerified={originCoord.isVerified}
                       required
@@ -932,7 +1084,7 @@ const NuevaSolicitudB2BPage = () => {
                     >
                       <Stack direction="row" justifyContent="space-between" alignItems="center" mb={0.75}>
                         <Typography variant="subtitle2" fontWeight={700} color="primary.main">
-                          Parada Intermedia #{idx + 1}
+                          {t(`Parada Intermedia #${idx + 1}`, `Intermediate Stop #${idx + 1}`)}
                         </Typography>
                         <Stack direction="row" spacing={1} alignItems="center">
                           <Button
@@ -953,7 +1105,7 @@ const NuevaSolicitudB2BPage = () => {
                               "&:hover": { bgcolor: "#DFE5EF" },
                             }}
                           >
-                            Hubs SV
+                            {t("Hubs SV", "SV Hubs")}
                           </Button>
                           <Menu
                             anchorEl={stopMenuAnchor?.index === idx ? stopMenuAnchor.el : null}
@@ -962,7 +1114,7 @@ const NuevaSolicitudB2BPage = () => {
                             PaperProps={{ sx: { maxHeight: 340, width: 360, borderRadius: 2 } }}
                           >
                             <MenuItem disabled sx={{ opacity: 1, fontWeight: 700, fontSize: "0.75rem", color: "text.secondary" }}>
-                              SELECCIONAR PARADA CORPORATIVA
+                              {t("SELECCIONAR PARADA CORPORATIVA", "SELECT CORPORATE STOP")}
                             </MenuItem>
                             <Divider />
                             {EL_SALVADOR_LOCATIONS.map((loc, i) => (
@@ -1003,14 +1155,17 @@ const NuevaSolicitudB2BPage = () => {
                             color="error"
                             size="small"
                             onClick={() => handleRemoveStop(idx)}
-                            title="Eliminar parada"
+                            title={t("Eliminar parada", "Remove stop")}
                           >
                             <IconTrash size={16} />
                           </IconButton>
                         </Stack>
                       </Stack>
                       <GoogleAddressAutocomplete
-                        placeholder="Buscar punto intermedio en El Salvador..."
+                        placeholder={t(
+                          "Buscar punto intermedio en El Salvador...",
+                          "Search intermediate stop in El Salvador..."
+                        )}
                         value={stop.address}
                         isVerified={stop.isVerified}
                         onChange={(sel) => {
@@ -1036,11 +1191,14 @@ const NuevaSolicitudB2BPage = () => {
                   <Box>
                     <Stack direction="row" justifyContent="space-between" alignItems="center" mb={0.75}>
                       <Typography variant="subtitle2" fontWeight={700}>
-                        Punto de Destino *
+                        {t("Punto de Destino *", "Destination Point *")}
                       </Typography>
                     </Stack>
                     <GoogleAddressAutocomplete
-                      placeholder="Buscar destino en El Salvador (ej. Aeropuerto Comalapa, Zona Franca, Hotel...)"
+                      placeholder={t(
+                        "Buscar destino en El Salvador (ej. Aeropuerto Comalapa, Zona Franca, Hotel...)",
+                        "Search destination in El Salvador (e.g. Comalapa Airport, Free Zone, Hotel...)"
+                      )}
                       value={destinationCoord.address}
                       isVerified={destinationCoord.isVerified}
                       required
@@ -1070,11 +1228,14 @@ const NuevaSolicitudB2BPage = () => {
                         sx={{ display: "flex", alignItems: "center", gap: 0.5 }}
                       >
                         <IconMapPin size={15} color="#5D87FF" />
-                        Ruta Vial en Tiempo Real (Google Maps Directions API)
+                        {t(
+                          "Ruta Vial en Tiempo Real (Google Maps Directions API)",
+                          "Real-Time Road Route (Google Maps Directions API)"
+                        )}
                       </Typography>
                       {googleDistanceKm !== null && googleDistanceKm > 0 && (
                         <Typography variant="caption" fontWeight={700} color="success.main">
-                          Calculado por Google Maps
+                          {t("Calculado por Google Maps", "Calculated by Google Maps")}
                         </Typography>
                       )}
                     </Stack>
@@ -1103,7 +1264,7 @@ const NuevaSolicitudB2BPage = () => {
                             color="primary"
                           />
                         }
-                        label="Viaje Ida y Vuelta (2x km)"
+                        label={t("Viaje Ida y Vuelta (2x km)", "Round Trip (2x km)")}
                       />
                     </Grid>
                     <Grid size={{ xs: 12, sm: 6 }}>
@@ -1112,11 +1273,17 @@ const NuevaSolicitudB2BPage = () => {
                           size="small"
                           color="warning"
                           variant="outlined"
-                          label="Viajes Inmediatos Inhabilitados"
+                          label={t(
+                            "Viajes Inmediatos Inhabilitados",
+                            "Immediate Trips Disabled"
+                          )}
                           sx={{ fontWeight: 600 }}
                         />
                         <Typography variant="caption" color="textSecondary">
-                          (Hasta habilitación de flota cercana en SV)
+                          {t(
+                            "(Hasta habilitación de flota cercana en SV)",
+                            "(Until nearby fleet is enabled in SV)"
+                          )}
                         </Typography>
                       </Box>
                     </Grid>
@@ -1126,7 +1293,10 @@ const NuevaSolicitudB2BPage = () => {
                         select
                         fullWidth
                         size="small"
-                        label="Tiempo Mínimo de Anticipación (Configurable Hito 2)"
+                        label={t(
+                          "Tiempo Mínimo de Anticipación (Configurable Hito 2)",
+                          "Minimum Advance Notice (Configurable Hito 2)"
+                        )}
                         value={minAdvanceHours}
                         onChange={(e) => {
                           const hrs = Number(e.target.value);
@@ -1136,10 +1306,30 @@ const NuevaSolicitudB2BPage = () => {
                           setScheduledDateTime(`${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`);
                         }}
                       >
-                        <MenuItem value={3}>3 horas (Requisito mínimo general SV)</MenuItem>
-                        <MenuItem value={6}>6 horas (Recomendado clientes corporativos)</MenuItem>
-                        <MenuItem value={12}>12 horas (Planificación logística)</MenuItem>
-                        <MenuItem value={24}>24 horas (Planificación interdepartamental)</MenuItem>
+                        <MenuItem value={3}>
+                          {t(
+                            "3 horas (Requisito mínimo general SV)",
+                            "3 hours (General SV minimum requirement)"
+                          )}
+                        </MenuItem>
+                        <MenuItem value={6}>
+                          {t(
+                            "6 horas (Recomendado clientes corporativos)",
+                            "6 hours (Recommended for corporate clients)"
+                          )}
+                        </MenuItem>
+                        <MenuItem value={12}>
+                          {t(
+                            "12 horas (Planificación logística)",
+                            "12 hours (Logistics planning)"
+                          )}
+                        </MenuItem>
+                        <MenuItem value={24}>
+                          {t(
+                            "24 horas (Planificación interdepartamental)",
+                            "24 hours (Interdepartmental planning)"
+                          )}
+                        </MenuItem>
                       </TextField>
                     </Grid>
 
@@ -1148,11 +1338,14 @@ const NuevaSolicitudB2BPage = () => {
                         fullWidth
                         size="small"
                         type="datetime-local"
-                        label="Fecha y Hora Programada *"
+                        label={t("Fecha y Hora Programada *", "Scheduled Date & Time *")}
                         InputLabelProps={{ shrink: true }}
                         value={scheduledDateTime}
                         onChange={(e) => setScheduledDateTime(e.target.value)}
-                        helperText={`Requiere mínimo ${minAdvanceHours} horas de anticipación`}
+                        helperText={t(
+                          `Requiere mínimo ${minAdvanceHours} horas de anticipación`,
+                          `Requires at least ${minAdvanceHours} hours advance notice`
+                        )}
                       />
                     </Grid>
                   </Grid>
@@ -1218,9 +1411,13 @@ const NuevaSolicitudB2BPage = () => {
                             value={category.categoryId}
                           >
                             {category.name}
-                            {typeof category.maximumPassengers === "number"
-                              ? ` (hasta ${category.maximumPassengers} pax)`
-                              : ""}
+                            {isEn
+                              ? typeof category.maximumPassengers === "number"
+                                ? ` (up to ${category.maximumPassengers} pax)`
+                                : ""
+                              : typeof category.maximumPassengers === "number"
+                                ? ` (hasta ${category.maximumPassengers} pax)`
+                                : ""}
                           </MenuItem>
                         ))
                       ) : (
@@ -1271,7 +1468,7 @@ const NuevaSolicitudB2BPage = () => {
                             size="small"
                             href={`tel:${LILO_DIRECT_CONTACT.phone}`}
                           >
-                            Llamar: {LILO_DIRECT_CONTACT.phone}
+                            {t("Llamar:", "Call:")} {LILO_DIRECT_CONTACT.phone}
                           </Button>
                           <Typography variant="caption" color="text.secondary">
                             {LILO_DIRECT_CONTACT.email}
@@ -1284,7 +1481,10 @@ const NuevaSolicitudB2BPage = () => {
                   <Grid size={{ xs: 12 }}>
                     <TextField
                       fullWidth
-                      label="Nombres de los Pasajeros (separados por coma)"
+                      label={t(
+                        "Nombres de los Pasajeros (separados por coma)",
+                        "Passenger Names (comma-separated)"
+                      )}
                       value={passengerNamesInput}
                       onChange={(e) => setPassengerNamesInput(e.target.value)}
                     />
@@ -1299,7 +1499,7 @@ const NuevaSolicitudB2BPage = () => {
                           color="warning"
                         />
                       }
-                      label="Incluye Carga / Herramientas"
+                      label={t("Incluye Carga / Herramientas", "Includes Cargo / Tools")}
                     />
                   </Grid>
 
@@ -1308,8 +1508,14 @@ const NuevaSolicitudB2BPage = () => {
                       <TextField
                         fullWidth
                         size="small"
-                        label="Descripción de Carga / Equipaje *"
-                        placeholder="Ej. 3 cajas de muestras industriales y equipo de medición"
+                        label={t(
+                          "Descripción de Carga / Equipaje *",
+                          "Cargo / Luggage Description *"
+                        )}
+                        placeholder={t(
+                          "Ej. 3 cajas de muestras industriales y equipo de medición",
+                          "e.g. 3 boxes of industrial samples and measurement equipment"
+                        )}
                         value={cargoDescription}
                         onChange={(e) => setCargoDescription(e.target.value)}
                       />
@@ -1320,8 +1526,14 @@ const NuevaSolicitudB2BPage = () => {
                     <TextField
                       fullWidth
                       size="small"
-                      label="Observaciones o instrucciones de acceso (Opcional)"
-                      placeholder="Ej. Anunciarse en caseta de vigilancia #2 de planta industrial."
+                      label={t(
+                        "Observaciones o instrucciones de acceso (Opcional)",
+                        "Notes or access instructions (Optional)"
+                      )}
+                      placeholder={t(
+                        "Ej. Anunciarse en caseta de vigilancia #2 de planta industrial.",
+                        "e.g. Check in at security gate #2 of the industrial plant."
+                      )}
                       value={notes}
                       onChange={(e) => setNotes(e.target.value)}
                     />
@@ -1346,7 +1558,7 @@ const NuevaSolicitudB2BPage = () => {
                 <Stack direction="row" spacing={1} alignItems="center" mb={2}>
                   <IconCalculator size={24} color="#1976d2" />
                   <Typography variant="h6" fontWeight={700}>
-                    Cotización Oficial B2B (SV)
+                    {t("Cotización Oficial B2B (SV)", "Official B2B Quote (SV)")}
                   </Typography>
                 </Stack>
 
@@ -1355,7 +1567,7 @@ const NuevaSolicitudB2BPage = () => {
                 <Stack spacing={1.5}>
                   <Stack direction="row" justifyContent="space-between">
                     <Typography variant="body2" color="textSecondary">
-                      Categoría Vehicular:
+                      {t("Categoría Vehicular:", "Vehicle Category:")}
                     </Typography>
                     <Chip
                       size="small"
@@ -1367,25 +1579,27 @@ const NuevaSolicitudB2BPage = () => {
 
                   <Stack direction="row" justifyContent="space-between">
                     <Typography variant="body2" color="textSecondary">
-                      Modalidad de Ruta:
+                      {t("Modalidad de Ruta:", "Route Type:")}
                     </Typography>
                     <Typography variant="body2" fontWeight={600}>
-                      {roundTrip ? "Ida y Vuelta (2x)" : "Solo Ida (1x)"}
+                      {roundTrip
+                        ? t("Ida y Vuelta (2x)", "Round Trip (2x)")
+                        : t("Solo Ida (1x)", "One Way (1x)")}
                     </Typography>
                   </Stack>
 
                   <Stack direction="row" justifyContent="space-between">
                     <Typography variant="body2" color="textSecondary">
-                      Paradas Intermedias:
+                      {t("Paradas Intermedias:", "Intermediate Stops:")}
                     </Typography>
                     <Typography variant="body2" fontWeight={600}>
-                      {stops.length} parada(s)
+                      {stops.length} {t("parada(s)", "stop(s)")}
                     </Typography>
                   </Stack>
 
                   <Stack direction="row" justifyContent="space-between">
                     <Typography variant="body2" color="textSecondary">
-                      Distancia de Ruta:
+                      {t("Distancia de Ruta:", "Route Distance:")}
                     </Typography>
                     <Typography variant="body2" fontWeight={600}>
                       {backendQuote ? backendQuote.chargedDistance.toFixed(1) : tariffBreakdown.billableDistanceKm} km
@@ -1394,13 +1608,13 @@ const NuevaSolicitudB2BPage = () => {
 
                   <Stack direction="row" justifyContent="space-between">
                     <Typography variant="body2" color="textSecondary">
-                      Distancia Total Facturable:
+                      {t("Distancia Total Facturable:", "Total Billable Distance:")}
                     </Typography>
                     <Typography variant="body2" fontWeight={700}>
                       {backendQuote ? backendQuote.billableDistance.toFixed(1) : tariffBreakdown.billableDistanceKm} km
                       {backendQuote?.minimumApplied && (
                         <Typography component="span" variant="caption" color="primary.main" fontWeight={700} sx={{ ml: 0.75 }}>
-                          (Piso Mínimo)
+                          {t("(Piso Mínimo)", "(Minimum Floor)")}
                         </Typography>
                       )}
                     </Typography>
@@ -1408,7 +1622,7 @@ const NuevaSolicitudB2BPage = () => {
 
                   <Stack direction="row" justifyContent="space-between">
                     <Typography variant="body2" color="textSecondary">
-                      Duración Estimada:
+                      {t("Duración Estimada:", "Estimated Duration:")}
                     </Typography>
                     <Typography variant="body2" fontWeight={600}>
                       ~{tariffBreakdown.estimatedDurationMinutes} min
@@ -1419,11 +1633,13 @@ const NuevaSolicitudB2BPage = () => {
 
                   <Stack direction="row" justifyContent="space-between">
                     <Typography variant="body2" color="textSecondary">
-                      Tarifa por Kilómetro:
+                      {t("Tarifa por Kilómetro:", "Rate per Kilometer:")}
                     </Typography>
                     <Typography variant="body2" fontWeight={600}>
                       {backendQuote
                         ? `$${backendQuote.appliedFareRate.toFixed(2)} USD / km`
+                        : isEn
+                        ? "pending quote"
                         : "pendiente de cotización"}
                     </Typography>
                   </Stack>
@@ -1431,7 +1647,7 @@ const NuevaSolicitudB2BPage = () => {
                   {backendQuote?.farePrice != null && (
                     <Stack direction="row" justifyContent="space-between">
                       <Typography variant="body2" color="textSecondary">
-                        Subtotal Base ({backendQuote.billableDistance.toFixed(1)} km):
+                        {t("Subtotal Base", "Base Subtotal")} ({backendQuote.billableDistance.toFixed(1)} km):
                       </Typography>
                       <Typography variant="body2" fontWeight={600}>
                         ${backendQuote.farePrice.toFixed(2)} USD
@@ -1442,7 +1658,7 @@ const NuevaSolicitudB2BPage = () => {
                   {backendQuote?.taxAmount != null && backendQuote.taxAmount > 0 && (
                     <Stack direction="row" justifyContent="space-between">
                       <Typography variant="body2" color="textSecondary">
-                        IVA ({((backendQuote.taxRate ?? 0.13) * 100).toFixed(0)}%):
+                        {t("IVA", "VAT")} ({((backendQuote.taxRate ?? 0.13) * 100).toFixed(0)}%):
                       </Typography>
                       <Typography variant="body2" fontWeight={600} color="primary.main">
                         +${backendQuote.taxAmount.toFixed(2)} USD
@@ -1465,7 +1681,10 @@ const NuevaSolicitudB2BPage = () => {
                       fontWeight={700}
                     >
                       {quoteLoading
-                        ? "CALCULANDO COTIZACIÓN OFICIAL..."
+                        ? t(
+                            "CALCULANDO COTIZACIÓN OFICIAL...",
+                            "CALCULATING OFFICIAL QUOTE..."
+                          )
                         : backendQuote?.taxAmount
                         ? isEn
                           ? "TOTAL ESTIMATED SERVICE (BASE + 13% VAT)"
@@ -1490,8 +1709,14 @@ const NuevaSolicitudB2BPage = () => {
                     <Typography variant="caption" color="textSecondary" display="block">
                       {backendQuote
                         ? backendQuote.minimumApplied
-                          ? `Tarifa mínima aplicada: facturado a ${backendQuote.billableDistance.toFixed(1)} km (Ruta real: ${backendQuote.chargedDistance.toFixed(1)} km)`
-                          : `Tarifa real aplicada (${backendQuote.chargedDistance.toFixed(1)} km × $${backendQuote.appliedFareRate.toFixed(2)}/km + IVA)`
+                          ? t(
+                              `Tarifa mínima aplicada: facturado a ${backendQuote.billableDistance.toFixed(1)} km (Ruta real: ${backendQuote.chargedDistance.toFixed(1)} km)`,
+                              `Minimum fare applied: billed at ${backendQuote.billableDistance.toFixed(1)} km (Actual route: ${backendQuote.chargedDistance.toFixed(1)} km)`
+                            )
+                          : t(
+                              `Tarifa real aplicada (${backendQuote.chargedDistance.toFixed(1)} km × $${backendQuote.appliedFareRate.toFixed(2)}/km + IVA)`,
+                              `Actual rate applied (${backendQuote.chargedDistance.toFixed(1)} km × $${backendQuote.appliedFareRate.toFixed(2)}/km + VAT)`
+                            )
                         : isEn
                         ? "The platform could not quote this trip: no amount is shown and the request cannot be sent."
                         : "La plataforma no pudo cotizar este viaje: no se muestra un importe y la solicitud no se puede enviar."}

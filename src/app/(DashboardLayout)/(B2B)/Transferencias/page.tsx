@@ -47,6 +47,7 @@ import {
   rejectBankTransferPaymentCallable,
 } from "@/utils/functions";
 import { formatFriendlyError } from "@/utils/friendlyError";
+import { useLanguage } from "@/contexts/LanguageContext";
 import {
   exportRowsToCsv,
   formatEpochDateTime,
@@ -55,6 +56,7 @@ import {
 } from "@/utils/settlementUtils";
 
 export default function TransferenciasPage() {
+  const { isEn, t } = useLanguage();
   const [payments, setPayments] = useState<PendingBankTransferRow[]>([]);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
@@ -102,13 +104,17 @@ export default function TransferenciasPage() {
     } catch (err: any) {
       const msg = formatFriendlyError(
         err,
-        "No pudimos consultar la bandeja de transferencias pendientes."
+        t(
+          "No pudimos consultar la bandeja de transferencias pendientes.",
+          "Could not load the pending bank transfers queue."
+        ),
+        isEn
       );
       setLoadError(msg);
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [isEn, t]);
 
   useEffect(() => {
     void loadPendingTransfers();
@@ -122,13 +128,19 @@ export default function TransferenciasPage() {
         paymentId: approveTarget.paymentId,
       });
       toast.success(
-        `Transferencia aprobada (${res.data.invoiceReference} → ${res.data.invoiceStatus}).`
+        isEn
+          ? `Transfer approved (${res.data.invoiceReference} → ${res.data.invoiceStatus}).`
+          : `Transferencia aprobada (${res.data.invoiceReference} → ${res.data.invoiceStatus}).`
       );
       setApproveTarget(null);
       await loadPendingTransfers();
     } catch (err: any) {
       toast.error(
-        formatFriendlyError(err, "No pudimos aprobar la transferencia.")
+        formatFriendlyError(
+          err,
+          t("No pudimos aprobar la transferencia.", "Could not approve the bank transfer."),
+          isEn
+        )
       );
       if (String(err?.code || "").includes("failed-precondition")) {
         setApproveTarget(null);
@@ -149,19 +161,31 @@ export default function TransferenciasPage() {
       });
       const noticeSuffix =
         res.data.notice === "queued"
-          ? " Aviso por correo encolado para la empresa."
+          ? t(
+              " Aviso por correo encolado para la empresa.",
+              " Email notification queued for the company."
+            )
           : res.data.notice
-          ? ` (El rechazo quedó guardado; estado de correo: ${res.data.notice}).`
+          ? isEn
+            ? ` (Rejection saved; email status: ${res.data.notice}).`
+            : ` (El rechazo quedó guardado; estado de correo: ${res.data.notice}).`
           : "";
       toast.success(
-        `Transferencia rechazada para ${res.data.invoiceReference}.${noticeSuffix}`
+        (isEn
+          ? `Transfer rejected for ${res.data.invoiceReference}.`
+          : `Transferencia rechazada para ${res.data.invoiceReference}.`) +
+          noticeSuffix
       );
       setRejectTarget(null);
       setRejectReason("");
       await loadPendingTransfers();
     } catch (err: any) {
       toast.error(
-        formatFriendlyError(err, "No pudimos rechazar la transferencia.")
+        formatFriendlyError(
+          err,
+          t("No pudimos rechazar la transferencia.", "Could not reject the bank transfer."),
+          isEn
+        )
       );
       if (String(err?.code || "").includes("failed-precondition")) {
         setRejectTarget(null);
@@ -176,41 +200,62 @@ export default function TransferenciasPage() {
   const handleExportCsv = () => {
     if (payments.length === 0) return;
     exportRowsToCsv(
-      "transferencias_pendientes_b2b.csv",
-      [
-        "ID Pago",
-        "Fecha Reporte",
-        "Empresa ID",
-        "Empresa Nombre",
-        "País",
-        "Factura",
-        "Ref Declarada",
-        "Monto USD",
-        "Comprobante",
-      ],
+      isEn ? "pending_b2b_transfers.csv" : "transferencias_pendientes_b2b.csv",
+      isEn
+        ? [
+            "Payment ID",
+            "Reported Date",
+            "Company ID",
+            "Company Name",
+            "Country",
+            "Invoice",
+            "Declared Ref",
+            "Amount USD",
+            "Receipt",
+          ]
+        : [
+            "ID Pago",
+            "Fecha Reporte",
+            "Empresa ID",
+            "Empresa Nombre",
+            "País",
+            "Factura",
+            "Ref Declarada",
+            "Monto USD",
+            "Comprobante",
+          ],
       payments.map((p) => [
         p.paymentId,
-        formatEpochDateTime(p.reportedAtMs),
+        formatEpochDateTime(p.reportedAtMs, isEn),
         p.companyId,
         companyNameMap[p.companyId] || p.companyId,
         p.countryId,
         p.invoiceReference,
         p.declaredReference,
         p.amount.toFixed(2),
-        isUsableReceiptUrl(p.receiptUrl) ? p.receiptUrl : "Sin comprobante",
+        isUsableReceiptUrl(p.receiptUrl) ? p.receiptUrl : t("Sin comprobante", "No receipt"),
       ])
     );
-    toast.success("CSV de transferencias exportado.");
+    toast.success(t("CSV de transferencias exportado.", "Transfers CSV exported."));
   };
 
   return (
     <PageContainer
-      title="Conciliación de Transferencias B2B"
-      description="Bandeja de pagos por transferencia pendientes de aprobación (CF-105.9)"
+      title={t("Conciliación de Transferencias B2B", "B2B Bank Transfer Reconciliation")}
+      description={t(
+        "Bandeja de pagos por transferencia pendientes de aprobación (CF-105.9)",
+        "Queue of bank transfer payments pending approval (CF-105.9)"
+      )}
     >
       <DashboardCard
-        title="Transferencias Bancarias Pendientes de Validación"
-        subtitle="Cola ordenada por orden de llegada (más antigua primero). Aprobar salda la factura; rechazar mantiene la deuda y avisa a la empresa."
+        title={t(
+          "Transferencias Bancarias Pendientes de Validación",
+          "Bank Transfers Pending Validation"
+        )}
+        subtitle={t(
+          "Cola ordenada por orden de llegada (más antigua primero). Aprobar salda la factura; rechazar mantiene la deuda y avisa a la empresa.",
+          "Queue ordered by arrival (oldest first). Approving settles the invoice; rejecting keeps the balance due and notifies the company."
+        )}
         action={
           <Stack direction="row" spacing={1}>
             <Button
@@ -220,7 +265,7 @@ export default function TransferenciasPage() {
               disabled={payments.length === 0}
               onClick={handleExportCsv}
             >
-              Exportar CSV
+              {t("Exportar CSV", "Export CSV")}
             </Button>
             <Button
               variant="contained"
@@ -229,7 +274,7 @@ export default function TransferenciasPage() {
               disabled={loading}
               onClick={() => void loadPendingTransfers()}
             >
-              Actualizar
+              {t("Actualizar", "Refresh")}
             </Button>
           </Stack>
         }
@@ -246,11 +291,16 @@ export default function TransferenciasPage() {
           <Box textAlign="center" py={6}>
             <IconWallet size={40} color="#94A3B8" />
             <Typography variant="subtitle1" fontWeight={600} sx={{ mt: 1 }}>
-              No hay transferencias pendientes por revisar
+              {t(
+                "No hay transferencias pendientes por revisar",
+                "No pending transfers to review"
+              )}
             </Typography>
             <Typography variant="body2" color="text.secondary">
-              Todas las declaraciones de transferencia en tus países de operación han
-              sido atendidas.
+              {t(
+                "Todas las declaraciones de transferencia en tus países de operación han sido atendidas.",
+                "All bank transfer declarations in your operating countries have been processed."
+              )}
             </Typography>
           </Box>
         ) : (
@@ -258,14 +308,14 @@ export default function TransferenciasPage() {
             <Table size="small">
               <TableHead>
                 <TableRow sx={{ bgcolor: "grey.50" }}>
-                  <TableCell>Reportado el</TableCell>
-                  <TableCell>Empresa</TableCell>
-                  <TableCell>País</TableCell>
-                  <TableCell>Factura</TableCell>
-                  <TableCell>Ref. Declarada</TableCell>
-                  <TableCell align="right">Importe</TableCell>
-                  <TableCell>Comprobante</TableCell>
-                  <TableCell align="right">Decisión</TableCell>
+                  <TableCell>{t("Reportado el", "Reported On")}</TableCell>
+                  <TableCell>{t("Empresa", "Company")}</TableCell>
+                  <TableCell>{t("País", "Country")}</TableCell>
+                  <TableCell>{t("Factura", "Invoice")}</TableCell>
+                  <TableCell>{t("Ref. Declarada", "Declared Ref.")}</TableCell>
+                  <TableCell align="right">{t("Importe", "Amount")}</TableCell>
+                  <TableCell>{t("Comprobante", "Receipt")}</TableCell>
+                  <TableCell align="right">{t("Decisión", "Decision")}</TableCell>
                 </TableRow>
               </TableHead>
               <TableBody>
@@ -273,7 +323,7 @@ export default function TransferenciasPage() {
                   const usableReceipt = isUsableReceiptUrl(pay.receiptUrl);
                   return (
                     <TableRow key={pay.paymentId} hover>
-                      <TableCell>{formatEpochDateTime(pay.reportedAtMs)}</TableCell>
+                      <TableCell>{formatEpochDateTime(pay.reportedAtMs, isEn)}</TableCell>
                       <TableCell>
                         <Typography variant="body2" fontWeight={600}>
                           {companyNameMap[pay.companyId] || pay.companyId}
@@ -317,10 +367,10 @@ export default function TransferenciasPage() {
                             target="_blank"
                             rel="noopener noreferrer"
                           >
-                            Ver comprobante
+                            {t("Ver comprobante", "View receipt")}
                           </Button>
                         ) : (
-                          <Chip label="Sin comprobante" size="small" />
+                          <Chip label={t("Sin comprobante", "No receipt")} size="small" />
                         )}
                       </TableCell>
                       <TableCell align="right">
@@ -332,7 +382,7 @@ export default function TransferenciasPage() {
                             startIcon={<IconCheck size={14} />}
                             onClick={() => setApproveTarget(pay)}
                           >
-                            Aprobar
+                            {t("Aprobar", "Approve")}
                           </Button>
                           <Button
                             size="small"
@@ -344,7 +394,7 @@ export default function TransferenciasPage() {
                               setRejectTarget(pay);
                             }}
                           >
-                            Rechazar
+                            {t("Rechazar", "Reject")}
                           </Button>
                         </Stack>
                       </TableCell>
@@ -364,16 +414,32 @@ export default function TransferenciasPage() {
         maxWidth="xs"
         fullWidth
       >
-        <DialogTitle>Confirmar Aprobación de Transferencia</DialogTitle>
+        <DialogTitle>
+          {t("Confirmar Aprobación de Transferencia", "Confirm Bank Transfer Approval")}
+        </DialogTitle>
         <DialogContent>
           <DialogContentText>
-            ¿Confirmas que el banco acreditó{" "}
-            <strong>
-              {approveTarget ? formatMoney(approveTarget.amount, "USD") : ""}
-            </strong>{" "}
-            con referencia{" "}
-            <strong>{approveTarget?.declaredReference}</strong> para saldar la factura{" "}
-            <strong>{approveTarget?.invoiceReference}</strong>?
+            {isEn ? (
+              <>
+                Confirm that the bank credited{" "}
+                <strong>
+                  {approveTarget ? formatMoney(approveTarget.amount, "USD") : ""}
+                </strong>{" "}
+                with reference{" "}
+                <strong>{approveTarget?.declaredReference}</strong> to settle invoice{" "}
+                <strong>{approveTarget?.invoiceReference}</strong>?
+              </>
+            ) : (
+              <>
+                ¿Confirmas que el banco acreditó{" "}
+                <strong>
+                  {approveTarget ? formatMoney(approveTarget.amount, "USD") : ""}
+                </strong>{" "}
+                con referencia{" "}
+                <strong>{approveTarget?.declaredReference}</strong> para saldar la factura{" "}
+                <strong>{approveTarget?.invoiceReference}</strong>?
+              </>
+            )}
           </DialogContentText>
         </DialogContent>
         <DialogActions>
@@ -381,7 +447,7 @@ export default function TransferenciasPage() {
             disabled={submittingDecision}
             onClick={() => setApproveTarget(null)}
           >
-            Cancelar
+            {t("Cancelar", "Cancel")}
           </Button>
           <Button
             variant="contained"
@@ -389,7 +455,9 @@ export default function TransferenciasPage() {
             disabled={submittingDecision}
             onClick={() => void handleConfirmApprove()}
           >
-            {submittingDecision ? "Aprobando..." : "Aprobar y Saldar Factura"}
+            {submittingDecision
+              ? t("Aprobando...", "Approving...")
+              : t("Aprobar y Saldar Factura", "Approve & Settle Invoice")}
           </Button>
         </DialogActions>
       </Dialog>
@@ -401,19 +469,33 @@ export default function TransferenciasPage() {
         maxWidth="sm"
         fullWidth
       >
-        <DialogTitle>Rechazar Transferencia Declarada</DialogTitle>
+        <DialogTitle>
+          {t("Rechazar Transferencia Declarada", "Reject Declared Transfer")}
+        </DialogTitle>
         <DialogContent>
           <DialogContentText sx={{ mb: 2 }}>
-            La factura <strong>{rejectTarget?.invoiceReference}</strong> permanecerá
-            impaga y se enviará un aviso a la empresa indicando el motivo del rechazo.
+            {isEn ? (
+              <>
+                Invoice <strong>{rejectTarget?.invoiceReference}</strong> will remain
+                unpaid and a notice will be sent to the company stating the rejection reason.
+              </>
+            ) : (
+              <>
+                La factura <strong>{rejectTarget?.invoiceReference}</strong> permanecerá
+                impaga y se enviará un aviso a la empresa indicando el motivo del rechazo.
+              </>
+            )}
           </DialogContentText>
           <TextField
             autoFocus
             fullWidth
             multiline
             minRows={2}
-            label="Motivo del rechazo *"
-            placeholder="Ej. El comprobante no coincide con el importe o referencia bancaria inexistente"
+            label={t("Motivo del rechazo *", "Rejection reason *")}
+            placeholder={t(
+              "Ej. El comprobante no coincide con el importe o referencia bancaria inexistente",
+              "E.g. Receipt does not match amount or bank reference does not exist"
+            )}
             value={rejectReason}
             onChange={(e) => setRejectReason(e.target.value)}
           />
@@ -423,7 +505,7 @@ export default function TransferenciasPage() {
             disabled={submittingDecision}
             onClick={() => setRejectTarget(null)}
           >
-            Cancelar
+            {t("Cancelar", "Cancel")}
           </Button>
           <Button
             variant="contained"
@@ -431,7 +513,9 @@ export default function TransferenciasPage() {
             disabled={submittingDecision || !rejectReason.trim()}
             onClick={() => void handleConfirmReject()}
           >
-            {submittingDecision ? "Rechazando..." : "Confirmar Rechazo"}
+            {submittingDecision
+              ? t("Rechazando...", "Rejecting...")
+              : t("Confirmar Rechazo", "Confirm Rejection")}
           </Button>
         </DialogActions>
       </Dialog>

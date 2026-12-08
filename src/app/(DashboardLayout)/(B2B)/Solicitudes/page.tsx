@@ -100,15 +100,18 @@ import {
   getLifecycleStepIndex,
   LIFECYCLE_STEPS,
 } from "@/utils/tripStatus";
+import { useLanguage } from "@/contexts/LanguageContext";
 
 /**
  * CF-93 — La recogida llega del callable como instante ISO y el toast la muestra en la
  * zona del operador. Un valor que no parsea se muestra tal cual: es mejor ver lo que
  * devolvio el servidor que un «Invalid Date».
  */
-const formatPickupInstant = (value: string): string => {
+const formatPickupInstant = (value: string, isEn = false): string => {
   const parsed = new Date(value);
-  return Number.isNaN(parsed.getTime()) ? String(value) : parsed.toLocaleString();
+  return Number.isNaN(parsed.getTime())
+    ? String(value)
+    : parsed.toLocaleString(isEn ? "en-US" : "es-SV");
 };
 
 /**
@@ -139,6 +142,7 @@ const PRE_DISPATCH_RAW_STATUSES: readonly string[] = [
 
 const B2BSolicitudesPage = () => {
   const router = useRouter();
+  const { isEn, t } = useLanguage();
   const [rawRequests, setRawRequests] = useState<B2BServiceRequest[]>([]);
   const [platformScheduledTrips, setPlatformScheduledTrips] = useState<
     PlatformScheduledTripRow[]
@@ -161,7 +165,7 @@ const B2BSolicitudesPage = () => {
     }
     const cleanMsg =
       next.type === "error"
-        ? formatFriendlyError(next.message)
+        ? formatFriendlyError(next.message, undefined, isEn)
         : next.message.replace(/\((?:CF|LO|D)-\d+(?:\.\d+)?\)/gi, "").trim();
     setFeedbackState({ type: next.type, message: cleanMsg });
     if (next.type === "error") {
@@ -214,7 +218,7 @@ const B2BSolicitudesPage = () => {
     open: false,
     title: "",
     description: "",
-    confirmLabel: "Confirmar",
+    confirmLabel: "",
     confirmColor: "primary",
     onConfirm: () => {},
   });
@@ -240,7 +244,9 @@ const B2BSolicitudesPage = () => {
   const [companyPortalUrl, setCompanyPortalUrl] = useState(
     "https://b2b.liloapp.com/"
   );
-  const [opsReason, setOpsReason] = useState("Ajuste operativo de plataforma");
+  const [opsReason, setOpsReason] = useState(() =>
+    t("Ajuste operativo de plataforma", "Platform operations adjustment")
+  );
   const [savingOps, setSavingOps] = useState(false);
 
   const isFetchingTripsRef = React.useRef(false);
@@ -373,13 +379,22 @@ const B2BSolicitudesPage = () => {
         folio: (st as any).folio || `B2B-SV-${st.scheduledTripId.slice(0, 6).toUpperCase()}`,
         countryId: "sv",
         companyId: st.companyId || comp?.id || "",
-        companyName: comp?.tradeName || comp?.legalName || (st.companyId ? "Empresa B2B" : "Sin Empresa Asignada"),
+        companyName:
+          comp?.tradeName ||
+          comp?.legalName ||
+          (st.companyId
+            ? t("Empresa B2B", "B2B Company")
+            : t("Sin Empresa Asignada", "No Company Assigned")),
         costCenterId: (st as any).costCentreId || (st as any).costCenterId || "",
         costCenterName: (st as any).costCentreName || (st as any).costCenterName || "General",
         requestedByUid: (st as any).requestedByUid || "",
-        requestedByName: (st as any).requestedByName || "Coordinador Corporativo",
+        requestedByName:
+          (st as any).requestedByName ||
+          t("Coordinador Corporativo", "Corporate Coordinator"),
         travellerId: st.travellerId || "",
-        travellerName: (st as any).travellerName || (st.travellerId ? "Viajero Corporativo" : ""),
+        travellerName:
+          (st as any).travellerName ||
+          (st.travellerId ? t("Viajero Corporativo", "Corporate Traveller") : ""),
         passengersCount: readPassengerCount((st as any).passengerCount),
         passengerNames: (st as any).passengerName ? [(st as any).passengerName] : [],
         passengerPhone: (st as any).passengerPhone || "",
@@ -455,7 +470,7 @@ const B2BSolicitudesPage = () => {
         rawStatus: effectiveRawStatus,
       };
     });
-  }, [platformScheduledTrips, platformTrips, vehicles, companies]);
+  }, [platformScheduledTrips, platformTrips, vehicles, companies, t]);
 
   const requests = useMemo<B2BServiceRequest[]>(() => {
     const list: B2BServiceRequest[] = rawRequests.map((r) => {
@@ -835,14 +850,17 @@ const B2BSolicitudesPage = () => {
     if (!resolvedDriverId) {
       setFeedback({
         type: "error",
-        message: "La unidad seleccionada no cuenta con un conductor elegible asociado.",
+        message: t(
+          "La unidad seleccionada no cuenta con un conductor elegible asociado.",
+          "The selected vehicle does not have an eligible driver associated with it."
+        ),
       });
       return;
     }
     const resolvedDriverName =
       eligible?.name ||
       veh.driverName ||
-      "Conductor Asignado";
+      t("Conductor Asignado", "Assigned Driver");
     const resolvedDriverPhone =
       eligible?.phone || veh.driverPhone || "";
 
@@ -855,12 +873,24 @@ const B2BSolicitudesPage = () => {
       // reasignamos vía `reassignTripDriver` (con motivo obligatorio <= 500 caracteres) y vuelve a `in_progress`.
       if (activeRequest.status === "seeking_driver") {
         openReasonModal({
-          title: "Reasignar Conductor a Viaje Reportado",
-          description: "Ingresa el motivo de reasignación del conductor para auditoría operativa (CF-87):",
+          title: t(
+            "Reasignar Conductor a Viaje Reportado",
+            "Reassign Driver to Reported Trip"
+          ),
+          description: t(
+            "Ingresa el motivo de reasignación del conductor para auditoría operativa (CF-87):",
+            "Enter the reason for driver reassignment for operational audit (CF-87):"
+          ),
           defaultReason: activeRequest.notes
-            ? `Reemplazo de unidad por: ${activeRequest.notes}`
-            : "Reasignación operativa por incidencia reportada en ruta",
-          confirmLabel: "Reasignar Conductor",
+            ? t(
+                `Reemplazo de unidad por: ${activeRequest.notes}`,
+                `Vehicle replacement due to: ${activeRequest.notes}`
+              )
+            : t(
+                "Reasignación operativa por incidencia reportada en ruta",
+                "Operational reassignment due to incident reported en route"
+              ),
+          confirmLabel: t("Reasignar Conductor", "Reassign Driver"),
           confirmColor: "warning",
           onConfirm: async (reasonPrompt) => {
             setUpdating(true);
@@ -899,12 +929,22 @@ const B2BSolicitudesPage = () => {
               await fetchScheduledTrips();
               setFeedback({
                 type: "success",
-                message: `Conductor reasignado (${resolvedDriverName} · ${veh.plate}) vía reassignTripDriver (CF-87). El viaje continúa en curso.`,
+                message: t(
+                  `Conductor reasignado (${resolvedDriverName} · ${veh.plate}) vía reassignTripDriver (CF-87). El viaje continúa en curso.`,
+                  `Driver reassigned (${resolvedDriverName} · ${veh.plate}) via reassignTripDriver (CF-87). The trip remains in service.`
+                ),
               });
             } catch (err: any) {
               setFeedback({
                 type: "error",
-                message: formatFriendlyError(err, "No fue posible reasignar la unidad."),
+                message: formatFriendlyError(
+                  err,
+                  t(
+                    "No fue posible reasignar la unidad.",
+                    "Could not reassign the vehicle."
+                  ),
+                  isEn
+                ),
               });
             } finally {
               setUpdating(false);
@@ -958,12 +998,19 @@ const B2BSolicitudesPage = () => {
       await fetchScheduledTrips();
       setFeedback({
         type: "success",
-        message: `Unidad ${veh.plate} (${resolvedDriverName}) asignada al traslado ${activeRequest.folio}.`,
+        message: t(
+          `Unidad ${veh.plate} (${resolvedDriverName}) asignada al traslado ${activeRequest.folio}.`,
+          `Vehicle ${veh.plate} (${resolvedDriverName}) assigned to trip ${activeRequest.folio}.`
+        ),
       });
     } catch (err: any) {
       setFeedback({
         type: "error",
-        message: err.message || "Error al asignar unidad.",
+        message: formatFriendlyError(
+          err,
+          t("Error al asignar unidad.", "Error assigning vehicle."),
+          isEn
+        ),
       });
     } finally {
       setUpdating(false);
@@ -988,9 +1035,14 @@ const B2BSolicitudesPage = () => {
         await fetchScheduledTrips();
         setFeedback({
           type: "success",
-          message: `Reserva corporativa ${activeRequest.folio} cancelada. Saldo liberado del techo: $${Number(
-            res.releasedAmount || activeRequest.finalAmount || 0
-          ).toFixed(2)} USD.`,
+          message: t(
+            `Reserva corporativa ${activeRequest.folio} cancelada. Saldo liberado del techo: $${Number(
+              res.releasedAmount || activeRequest.finalAmount || 0
+            ).toFixed(2)} USD.`,
+            `Corporate booking ${activeRequest.folio} cancelled. Balance released from cap: $${Number(
+              res.releasedAmount || activeRequest.finalAmount || 0
+            ).toFixed(2)} USD.`
+          ),
         });
       } else {
         await updateB2BRequestStatus(
@@ -1009,7 +1061,7 @@ const B2BSolicitudesPage = () => {
             passengerName:
               activeRequest.passengerNames?.[0] ||
               activeRequest.travellerName ||
-              "Pasajero Corporativo",
+              t("Pasajero Corporativo", "Corporate Passenger"),
             passengerPhone: activeRequest.passengerPhone || "+503 7000-0000",
             origin: {
               address: activeRequest.origin?.address || "San Salvador",
@@ -1035,25 +1087,32 @@ const B2BSolicitudesPage = () => {
 
         const statusLabel =
           nextStatus === "completed"
-            ? "Completado"
+            ? t("Completado", "Completed")
             : nextStatus === "driverArrived"
-            ? "Conductor en Punto"
+            ? t("Conductor en Punto", "Driver Arrived")
             : nextStatus === "inService"
-            ? "En Curso (Viajando)"
+            ? t("En Curso (Viajando)", "In Service (En Route)")
             : nextStatus === "enRoute"
-            ? "En Camino al Origen"
+            ? t("En Camino al Origen", "En Route to Pickup")
             : nextStatus;
 
         setFeedback({
           type: "success",
-          message: `Estado del servicio ${activeRequest.folio} actualizado a "${statusLabel}".`,
+          message: t(
+            `Estado del servicio ${activeRequest.folio} actualizado a "${statusLabel}".`,
+            `Service ${activeRequest.folio} status updated to "${statusLabel}".`
+          ),
         });
       }
     } catch (err: any) {
       await fetchScheduledTrips().catch(() => {});
       setFeedback({
         type: "error",
-        message: err?.message || "Error al actualizar estado.",
+        message: formatFriendlyError(
+          err,
+          t("Error al actualizar estado.", "Error updating status."),
+          isEn
+        ),
       });
     } finally {
       setUpdating(false);
@@ -1070,17 +1129,32 @@ const B2BSolicitudesPage = () => {
 
     openReasonModal({
       title: isStartedOrEnRoute
-        ? "Reportar Problema en Viaje en Curso"
-        : "Devolver Reserva al Pool",
+        ? t(
+            "Reportar Problema en Viaje en Curso",
+            "Report Problem on Active Trip"
+          )
+        : t("Devolver Reserva al Pool", "Return Booking to Pool"),
       description: isStartedOrEnRoute
-        ? "El viaje pasará a estado 'Buscando Conductor' para permitir reasignar una nueva unidad sin cancelar la reserva corporativa (CF-87):"
-        : "La asignación actual será removida y la reserva volverá a estar disponible en el pool (CF-86):",
+        ? t(
+            "El viaje pasará a estado 'Buscando Conductor' para permitir reasignar una nueva unidad sin cancelar la reserva corporativa (CF-87):",
+            "The trip will transition to 'Finding Driver' so a new vehicle can be reassigned without cancelling the corporate booking (CF-87):"
+          )
+        : t(
+            "La asignación actual será removida y la reserva volverá a estar disponible en el pool (CF-86):",
+            "The current assignment will be removed and the booking will return to the pool (CF-86):"
+          ),
       defaultReason: isStartedOrEnRoute
-        ? "Avería mecánica reportada por el conductor; se solicita reasignación de unidad"
-        : "Conductor reporta incidente antes de salir; se devuelve al pool",
+        ? t(
+            "Avería mecánica reportada por el conductor; se solicita reasignación de unidad",
+            "Mechanical breakdown reported by driver; requesting vehicle reassignment"
+          )
+        : t(
+            "Conductor reporta incidente antes de salir; se devuelve al pool",
+            "Driver reports incident before departure; returning to pool"
+          ),
       confirmLabel: isStartedOrEnRoute
-        ? "Reportar y Buscar Nueva Unidad"
-        : "Devolver al Pool",
+        ? t("Reportar y Buscar Nueva Unidad", "Report & Find New Vehicle")
+        : t("Devolver al Pool", "Return to Pool"),
       confirmColor: "warning",
       onConfirm: async (reasonPrompt) => {
         setUpdating(true);
@@ -1138,14 +1212,27 @@ const B2BSolicitudesPage = () => {
           setFeedback({
             type: "success",
             message: isStartedOrEnRoute
-              ? `Problema reportado (${activeRequest.folio} → seeking_driver). Puedes reasignar un nuevo conductor.`
-              : `Reserva devuelta al pool de despacho exitosamente (${activeRequest.folio}).`,
+              ? t(
+                  `Problema reportado (${activeRequest.folio} → seeking_driver). Puedes reasignar un nuevo conductor.`,
+                  `Problem reported (${activeRequest.folio} → seeking_driver). You can reassign a new driver.`
+                )
+              : t(
+                  `Reserva devuelta al pool de despacho exitosamente (${activeRequest.folio}).`,
+                  `Booking successfully returned to dispatch pool (${activeRequest.folio}).`
+                ),
           });
           await fetchScheduledTrips();
         } catch (err: any) {
           setFeedback({
             type: "error",
-            message: formatFriendlyError(err, "Error al actualizar estado del viaje."),
+            message: formatFriendlyError(
+              err,
+              t(
+                "Error al actualizar estado del viaje.",
+                "Error updating trip status."
+              ),
+              isEn
+            ),
           });
         } finally {
           setUpdating(false);
@@ -1171,21 +1258,32 @@ const B2BSolicitudesPage = () => {
 
     const statusLabel =
       targetStatus === "completed"
-        ? "Completado"
+        ? t("Completado", "Completed")
         : targetStatus === "in_progress"
-        ? "En Curso (Viajando)"
+        ? t("En Curso (Viajando)", "In Service (En Route)")
         : targetStatus === "driver_arrived"
-        ? "Conductor en Punto"
-        : "En Camino al Origen";
+        ? t("Conductor en Punto", "Driver Arrived")
+        : t("En Camino al Origen", "En Route to Pickup");
 
     openReasonModal({
-      title: `Adelantar Viaje a "${statusLabel}" (Soporte Operativo)`,
+      title: t(
+        `Adelantar Viaje a "${statusLabel}" (Soporte Operativo)`,
+        `Advance Trip to "${statusLabel}" (Operations Support)`
+      ),
       description: isScheduledNotDispatched
-        ? `Esta reserva programada aún no fue despachada. Se despachará primero para crear el viaje en tiempo real, luego se avanzará a "${statusLabel}" (anulación operativa CF-89). Ingresa el motivo:`
-        : "Anulación administrativa para destrabar viajes atascados en ruta (CF-89). Ingresa el motivo de auditoría:",
-      defaultReason:
+        ? t(
+            `Esta reserva programada aún no fue despachada. Se despachará primero para crear el viaje en tiempo real, luego se avanzará a "${statusLabel}" (anulación operativa CF-89). Ingresa el motivo:`,
+            `This scheduled booking has not been dispatched yet. It will be dispatched first to create the live trip, then advanced to "${statusLabel}" (CF-89 operational override). Enter the reason:`
+          )
+        : t(
+            "Anulación administrativa para destrabar viajes atascados en ruta (CF-89). Ingresa el motivo de auditoría:",
+            "Administrative override to unstick trips en route (CF-89). Enter the audit reason:"
+          ),
+      defaultReason: t(
         "Intervención de soporte: conductor reporta imposibilidad de actualizar estado en app móvil",
-      confirmLabel: `Avanzar a ${statusLabel}`,
+        "Support intervention: driver reports inability to update status in mobile app"
+      ),
+      confirmLabel: t(`Avanzar a ${statusLabel}`, `Advance to ${statusLabel}`),
       confirmColor: targetStatus === "completed" ? "success" : "primary",
       onConfirm: async (reason) => {
         setUpdating(true);
@@ -1204,8 +1302,14 @@ const B2BSolicitudesPage = () => {
           });
           toast.success(
             res.data.changed
-              ? `Viaje avanzado a "${statusLabel}" vía platformAdvanceTrip.`
-              : `Viaje ya estaba en "${statusLabel}" (idempotente).`
+              ? t(
+                  `Viaje avanzado a "${statusLabel}" vía platformAdvanceTrip.`,
+                  `Trip advanced to "${statusLabel}" via platformAdvanceTrip.`
+                )
+              : t(
+                  `Viaje ya estaba en "${statusLabel}" (idempotente).`,
+                  `Trip was already in "${statusLabel}" (idempotent).`
+                )
           );
 
           await fetchScheduledTrips();
@@ -1214,7 +1318,14 @@ const B2BSolicitudesPage = () => {
             .catch(() => {});
         } catch (err: any) {
           toast.error(
-            formatFriendlyError(err, "No se pudo avanzar el estado del viaje.")
+            formatFriendlyError(
+              err,
+              t(
+                "No se pudo avanzar el estado del viaje.",
+                "Could not advance the trip status."
+              ),
+              isEn
+            )
           );
         } finally {
           setUpdating(false);
@@ -1229,10 +1340,15 @@ const B2BSolicitudesPage = () => {
     const scheduledTripId =
       (activeRequest as any)?.scheduledTripId || activeRequest.id;
     openReasonModal({
-      title: "Adelantar Hora de Recogida (CF-93)",
-      description:
+      title: t(
+        "Adelantar Hora de Recogida (CF-93)",
+        "Shift Scheduled Pickup Time (CF-93)"
+      ),
+      description: t(
         "Mueve la partida de esta reserva al momento para que la ventana de despacho quede abierta sin esperar la hora programada. No toca precio, techo ni estado. Ingresa el motivo:",
-      confirmLabel: "Adelantar recogida",
+        "Moves this booking's pickup to now so the dispatch window opens immediately without waiting for the scheduled time. Does not alter price, cap, or status. Enter the reason:"
+      ),
+      confirmLabel: t("Adelantar recogida", "Shift pickup"),
       confirmColor: "primary",
       onConfirm: async (reason) => {
         setUpdating(true);
@@ -1243,17 +1359,30 @@ const B2BSolicitudesPage = () => {
             scheduledTripId,
             reason: reason.trim().slice(0, 500),
           });
-          const pickupLabel = formatPickupInstant(res.data.scheduledPickupAt);
-          const windowLabel = formatPickupInstant(res.data.windowOpensAt);
+          const pickupLabel = formatPickupInstant(res.data.scheduledPickupAt, isEn);
+          const windowLabel = formatPickupInstant(res.data.windowOpensAt, isEn);
           toast.success(
             res.data.changed
-              ? `Hora de recogida de ${activeRequest.folio} movida a ${pickupLabel}. La ventana de despacho abre a ${windowLabel}.`
-              : `La hora de recogida de ${activeRequest.folio} ya era ${pickupLabel}: no se escribio nada.`
+              ? t(
+                  `Hora de recogida de ${activeRequest.folio} movida a ${pickupLabel}. La ventana de despacho abre a ${windowLabel}.`,
+                  `Pickup time for ${activeRequest.folio} moved to ${pickupLabel}. Dispatch window opens at ${windowLabel}.`
+                )
+              : t(
+                  `La hora de recogida de ${activeRequest.folio} ya era ${pickupLabel}: no se escribio nada.`,
+                  `Pickup time for ${activeRequest.folio} was already ${pickupLabel}: nothing was written.`
+                )
           );
           await fetchScheduledTrips();
         } catch (err: any) {
           toast.error(
-            formatFriendlyError(err, "No se pudo cambiar la hora de recogida.")
+            formatFriendlyError(
+              err,
+              t(
+                "No se pudo cambiar la hora de recogida.",
+                "Could not shift the pickup time."
+              ),
+              isEn
+            )
           );
         } finally {
           setUpdating(false);
@@ -1268,10 +1397,15 @@ const B2BSolicitudesPage = () => {
     const scheduledTripId =
       (activeRequest as any)?.scheduledTripId || activeRequest.id;
     openReasonModal({
-      title: "Despachar Reserva por Plataforma",
-      description:
+      title: t(
+        "Despachar Reserva por Plataforma",
+        "Dispatch Booking via Platform"
+      ),
+      description: t(
         "La plataforma despacha la reserva por el conductor que ya tiene asignado: crea el viaje en tiempo real y deja la reserva en el canal. La ventana de despacho se sigue exigiendo; si esta cerrada, adelanta primero la hora de recogida. Ingresa el motivo:",
-      confirmLabel: "Despachar reserva",
+        "The platform dispatches the booking on behalf of its assigned driver: creates the live trip and puts the booking on the channel. The dispatch window is still enforced; if closed, shift the pickup time first. Enter the reason:"
+      ),
+      confirmLabel: t("Despachar reserva", "Dispatch booking"),
       confirmColor: "primary",
       onConfirm: async (reason) => {
         setUpdating(true);
@@ -1281,12 +1415,19 @@ const B2BSolicitudesPage = () => {
             reason: reason.trim().slice(0, 500),
           });
           toast.success(
-            `Reserva ${activeRequest.folio} despachada: viaje ${res.data.tripId} creado con el conductor ${res.data.driverId}.`
+            t(
+              `Reserva ${activeRequest.folio} despachada: viaje ${res.data.tripId} creado con el conductor ${res.data.driverId}.`,
+              `Booking ${activeRequest.folio} dispatched: trip ${res.data.tripId} created with driver ${res.data.driverId}.`
+            )
           );
           await fetchScheduledTrips();
         } catch (err: any) {
           toast.error(
-            formatFriendlyError(err, "No se pudo despachar la reserva.")
+            formatFriendlyError(
+              err,
+              t("No se pudo despachar la reserva.", "Could not dispatch booking."),
+              isEn
+            )
           );
         } finally {
           setUpdating(false);
@@ -1305,7 +1446,10 @@ const B2BSolicitudesPage = () => {
       });
       setFeedback({
         type: "success",
-        message: "Incidencia resuelta en el servidor.",
+        message: t(
+          "Incidencia resuelta en el servidor.",
+          "Incident resolved on the server."
+        ),
       });
       setResolutionNote("");
       const subjectId =
@@ -1320,7 +1464,14 @@ const B2BSolicitudesPage = () => {
     } catch (err: any) {
       setFeedback({
         type: "error",
-        message: err?.message || "No se pudo resolver la incidencia.",
+        message: formatFriendlyError(
+          err,
+          t(
+            "No se pudo resolver la incidencia.",
+            "Could not resolve the incident."
+          ),
+          isEn
+        ),
       });
     } finally {
       setResolvingIncidentId(null);
@@ -1336,19 +1487,32 @@ const B2BSolicitudesPage = () => {
         assignmentWaitMinutes: Number(assignmentWaitMinutes),
         adminPortalUrl: adminPortalUrl.trim(),
         companyPortalUrl: companyPortalUrl.trim(),
-        reason: opsReason.trim() || "Actualización operativa de plataforma",
+        reason:
+          opsReason.trim() ||
+          t(
+            "Actualización operativa de plataforma",
+            "Platform operational update"
+          ),
       });
       setFeedback({
         type: "success",
-        message:
+        message: t(
           "Política operativa global (platformConfig/operations) actualizada correctamente (CF-49).",
+          "Global operations policy (platformConfig/operations) updated successfully (CF-49)."
+        ),
       });
       setShowOpsConfig(false);
     } catch (err: any) {
       setFeedback({
         type: "error",
-        message:
-          err?.message || "No se pudo actualizar platformConfig/operations.",
+        message: formatFriendlyError(
+          err,
+          t(
+            "No se pudo actualizar platformConfig/operations.",
+            "Could not update platformConfig/operations."
+          ),
+          isEn
+        ),
       });
     } finally {
       setSavingOps(false);
@@ -1361,8 +1525,14 @@ const B2BSolicitudesPage = () => {
 
   return (
     <PageContainer
-      title="Solicitudes y Monitoreo B2B | Lilo El Salvador"
-      description="Gestión y seguimiento en tiempo real de solicitudes de traslado corporativo"
+      title={t(
+        "Solicitudes y Monitoreo B2B | Lilo El Salvador",
+        "B2B Requests & Monitoring | Lilo El Salvador"
+      )}
+      description={t(
+        "Gestión y seguimiento en tiempo real de solicitudes de traslado corporativo",
+        "Real-time management and tracking of corporate trip requests"
+      )}
     >
       <Box>
         <Stack
@@ -1374,10 +1544,16 @@ const B2BSolicitudesPage = () => {
         >
           <Box>
             <Typography variant="h4" fontWeight={700}>
-              Solicitudes y Monitoreo en Tiempo Real (H2.4 / H2.5)
+              {t(
+                "Solicitudes y Monitoreo en Tiempo Real (H2.4 / H2.5)",
+                "Requests & Real-Time Monitoring (H2.4 / H2.5)"
+              )}
             </Typography>
             <Typography variant="body2" color="textSecondary">
-              Seguimiento en vivo de estados (Solicitada → Asignada → En Camino → En Punto → En Curso → Completado)
+              {t(
+                "Seguimiento en vivo de estados (Solicitada → Asignada → En Camino → En Punto → En Curso → Completado)",
+                "Live status tracking (Requested → Assigned → En Route → Arrived → In Service → Completed)"
+              )}
             </Typography>
           </Box>
 
@@ -1387,7 +1563,9 @@ const B2BSolicitudesPage = () => {
               color="secondary"
               onClick={() => setShowOpsConfig((v) => !v)}
             >
-              {showOpsConfig ? "Ocultar Política Operativa" : "Política Operativa (CF-49)"}
+              {showOpsConfig
+                ? t("Ocultar Política Operativa", "Hide Operations Policy")
+                : t("Política Operativa (CF-49)", "Operations Policy (CF-49)")}
             </Button>
             <Button
               variant="contained"
@@ -1395,7 +1573,7 @@ const B2BSolicitudesPage = () => {
               startIcon={<IconPlus size={18} />}
               onClick={() => router.push("/Solicitudes/nueva")}
             >
-              Nueva Solicitud de Traslado
+              {t("Nueva Solicitud de Traslado", "New Trip Request")}
             </Button>
           </Stack>
         </Stack>
@@ -1403,7 +1581,10 @@ const B2BSolicitudesPage = () => {
         {showOpsConfig && (
           <Card variant="outlined" sx={{ mb: 3, p: 2.5, bgcolor: "#f8fafc" }}>
             <Typography variant="subtitle1" fontWeight={700} gutterBottom>
-              Configuración Operativa de Plataforma (`platformConfig/operations` · CF-49)
+              {t(
+                "Configuración Operativa de Plataforma (`platformConfig/operations` · CF-49)",
+                "Platform Operations Configuration (`platformConfig/operations` · CF-49)"
+              )}
             </Typography>
             <Grid container spacing={2} alignItems="center">
               <Grid size={{ xs: 12, sm: 4 }}>
@@ -1411,7 +1592,10 @@ const B2BSolicitudesPage = () => {
                   fullWidth
                   size="small"
                   type="number"
-                  label="Tiempo Muerto (deadTimeMinutes)"
+                  label={t(
+                    "Tiempo Muerto (deadTimeMinutes)",
+                    "Dead Time (deadTimeMinutes)"
+                  )}
                   value={deadTimeMinutes}
                   onChange={(e) => setDeadTimeMinutes(Number(e.target.value))}
                 />
@@ -1421,7 +1605,10 @@ const B2BSolicitudesPage = () => {
                   fullWidth
                   size="small"
                   type="number"
-                  label="Anticipación Recordatorio (reminderLeadMinutes)"
+                  label={t(
+                    "Anticipación Recordatorio (reminderLeadMinutes)",
+                    "Reminder Lead Time (reminderLeadMinutes)"
+                  )}
                   value={reminderLeadMinutes}
                   onChange={(e) =>
                     setReminderLeadMinutes(Number(e.target.value))
@@ -1433,7 +1620,10 @@ const B2BSolicitudesPage = () => {
                   fullWidth
                   size="small"
                   type="number"
-                  label="Espera Asignación (assignmentWaitMinutes)"
+                  label={t(
+                    "Espera Asignación (assignmentWaitMinutes)",
+                    "Assignment Wait (assignmentWaitMinutes)"
+                  )}
                   value={assignmentWaitMinutes}
                   onChange={(e) =>
                     setAssignmentWaitMinutes(Number(e.target.value))
@@ -1444,7 +1634,10 @@ const B2BSolicitudesPage = () => {
                 <TextField
                   fullWidth
                   size="small"
-                  label="URL Portal Admin (https)"
+                  label={t(
+                    "URL Portal Admin (https)",
+                    "Admin Portal URL (https)"
+                  )}
                   value={adminPortalUrl}
                   onChange={(e) => setAdminPortalUrl(e.target.value)}
                 />
@@ -1453,7 +1646,10 @@ const B2BSolicitudesPage = () => {
                 <TextField
                   fullWidth
                   size="small"
-                  label="URL Portal Empresas (https)"
+                  label={t(
+                    "URL Portal Empresas (https)",
+                    "Company Portal URL (https)"
+                  )}
                   value={companyPortalUrl}
                   onChange={(e) => setCompanyPortalUrl(e.target.value)}
                 />
@@ -1463,7 +1659,7 @@ const B2BSolicitudesPage = () => {
                   <TextField
                     fullWidth
                     size="small"
-                    label="Motivo del cambio *"
+                    label={t("Motivo del cambio *", "Reason for change *")}
                     value={opsReason}
                     onChange={(e) => setOpsReason(e.target.value)}
                   />
@@ -1472,7 +1668,7 @@ const B2BSolicitudesPage = () => {
                     disabled={savingOps}
                     onClick={handleSaveOperationsConfig}
                   >
-                    Guardar
+                    {t("Guardar", "Save")}
                   </Button>
                 </Stack>
               </Grid>
@@ -1499,7 +1695,10 @@ const B2BSolicitudesPage = () => {
               justifyContent="space-between"
             >
               <TextField
-                placeholder="Buscar por folio, empresa, origen, destino o conductor..."
+                placeholder={t(
+                  "Buscar por folio, empresa, origen, destino o conductor...",
+                  "Search by folio, company, origin, destination, or driver..."
+                )}
                 size="small"
                 value={searchTerm}
                 onChange={(e) => setSearchTerm(e.target.value)}
@@ -1516,13 +1715,15 @@ const B2BSolicitudesPage = () => {
               <Stack direction="row" spacing={2}>
                 <TextField
                   select
-                  label="Empresa"
+                  label={t("Empresa", "Company")}
                   size="small"
                   value={companyFilter}
                   onChange={(e) => setCompanyFilter(e.target.value)}
                   sx={{ minWidth: 200 }}
                 >
-                  <MenuItem value="all">Todas las Empresas</MenuItem>
+                  <MenuItem value="all">
+                    {t("Todas las Empresas", "All Companies")}
+                  </MenuItem>
                   {companies.map((c) => (
                     <MenuItem key={c.id} value={c.id}>
                       {c.tradeName || c.legalName}
@@ -1532,21 +1733,39 @@ const B2BSolicitudesPage = () => {
 
                 <TextField
                   select
-                  label="Estado"
+                  label={t("Estado", "Status")}
                   size="small"
                   value={statusFilter}
                   onChange={(e) => setStatusFilter(e.target.value)}
                   sx={{ minWidth: 180 }}
                 >
-                  <MenuItem value="all">Todos los estados</MenuItem>
-                  <MenuItem value="requested">Solicitada</MenuItem>
-                  <MenuItem value="seeking_driver">Buscando Conductor</MenuItem>
-                  <MenuItem value="assigned">Conductor Asignado</MenuItem>
-                  <MenuItem value="enRoute">En Camino al Origen</MenuItem>
-                  <MenuItem value="driverArrived">Conductor en Punto</MenuItem>
-                  <MenuItem value="inService">En Curso</MenuItem>
-                  <MenuItem value="completed">Completado</MenuItem>
-                  <MenuItem value="cancelled">Cancelado</MenuItem>
+                  <MenuItem value="all">
+                    {t("Todos los estados", "All statuses")}
+                  </MenuItem>
+                  <MenuItem value="requested">
+                    {t("Solicitada", "Requested")}
+                  </MenuItem>
+                  <MenuItem value="seeking_driver">
+                    {t("Buscando Conductor", "Finding Driver")}
+                  </MenuItem>
+                  <MenuItem value="assigned">
+                    {t("Conductor Asignado", "Driver Assigned")}
+                  </MenuItem>
+                  <MenuItem value="enRoute">
+                    {t("En Camino al Origen", "En Route to Pickup")}
+                  </MenuItem>
+                  <MenuItem value="driverArrived">
+                    {t("Conductor en Punto", "Driver Arrived")}
+                  </MenuItem>
+                  <MenuItem value="inService">
+                    {t("En Curso", "In Service")}
+                  </MenuItem>
+                  <MenuItem value="completed">
+                    {t("Completado", "Completed")}
+                  </MenuItem>
+                  <MenuItem value="cancelled">
+                    {t("Cancelado", "Cancelled")}
+                  </MenuItem>
                 </TextField>
               </Stack>
             </Stack>
@@ -1558,7 +1777,10 @@ const B2BSolicitudesPage = () => {
             ) : filteredRequests.length === 0 ? (
               <Box textAlign="center" py={6}>
                 <Typography variant="h6" color="textSecondary" gutterBottom>
-                  No hay solicitudes de traslado registradas
+                  {t(
+                    "No hay solicitudes de traslado registradas",
+                    "No trip requests recorded"
+                  )}
                 </Typography>
                 <Button
                   variant="contained"
@@ -1566,7 +1788,7 @@ const B2BSolicitudesPage = () => {
                   onClick={() => router.push("/Solicitudes/nueva")}
                   sx={{ mt: 1 }}
                 >
-                  Crear Primera Solicitud B2B
+                  {t("Crear Primera Solicitud B2B", "Create First B2B Request")}
                 </Button>
               </Box>
             ) : (
@@ -1574,14 +1796,26 @@ const B2BSolicitudesPage = () => {
                 <Table sx={{ minWidth: 920 }}>
                   <TableHead>
                     <TableRow>
-                      <TableCell>Folio / Modalidad</TableCell>
-                      <TableCell>Empresa / Centro de Costo</TableCell>
-                      <TableCell>Ruta & Paradas</TableCell>
-                      <TableCell>Vehículo & Pasajeros</TableCell>
-                      <TableCell>Conductor Asignado</TableCell>
-                      <TableCell align="right">Tarifa USD</TableCell>
-                      <TableCell align="center">Estado en Vivo</TableCell>
-                      <TableCell align="right">Monitoreo</TableCell>
+                      <TableCell>
+                        {t("Folio / Modalidad", "Folio / Type")}
+                      </TableCell>
+                      <TableCell>
+                        {t("Empresa / Centro de Costo", "Company / Cost Center")}
+                      </TableCell>
+                      <TableCell>{t("Ruta & Paradas", "Route & Stops")}</TableCell>
+                      <TableCell>
+                        {t("Vehículo & Pasajeros", "Vehicle & Passengers")}
+                      </TableCell>
+                      <TableCell>
+                        {t("Conductor Asignado", "Assigned Driver")}
+                      </TableCell>
+                      <TableCell align="right">{t("Tarifa USD", "Fare USD")}</TableCell>
+                      <TableCell align="center">
+                        {t("Estado en Vivo", "Live Status")}
+                      </TableCell>
+                      <TableCell align="right">
+                        {t("Monitoreo", "Monitoring")}
+                      </TableCell>
                     </TableRow>
                   </TableHead>
                   <TableBody>
@@ -1592,8 +1826,13 @@ const B2BSolicitudesPage = () => {
                             {req.folio}
                           </Typography>
                           <Typography variant="caption" color="textSecondary">
-                            {req.isImmediate ? "Inmediato" : "Programado"} ·{" "}
-                            {req.roundTrip ? "Ida y Vuelta" : "Solo Ida"}
+                            {req.isImmediate
+                              ? t("Inmediato", "Immediate")
+                              : t("Programado", "Scheduled")}{" "}
+                            ·{" "}
+                            {req.roundTrip
+                              ? t("Ida y Vuelta", "Round Trip")
+                              : t("Solo Ida", "One Way")}
                           </Typography>
                         </TableCell>
 
@@ -1612,7 +1851,8 @@ const B2BSolicitudesPage = () => {
                             noWrap
                             sx={{ maxWidth: 240 }}
                           >
-                            <strong>Origen:</strong> {req.origin?.address}
+                            <strong>{t("Origen:", "Origin:")}</strong>{" "}
+                            {req.origin?.address}
                           </Typography>
                           {req.stops && req.stops.length > 0 && (
                             <Typography
@@ -1620,7 +1860,8 @@ const B2BSolicitudesPage = () => {
                               color="primary.main"
                               display="block"
                             >
-                              + {req.stops.length} parada(s) intermedia(s)
+                              + {req.stops.length}{" "}
+                              {t("parada(s) intermedia(s)", "intermediate stop(s)")}
                             </Typography>
                           )}
                           <Typography
@@ -1629,7 +1870,8 @@ const B2BSolicitudesPage = () => {
                             noWrap
                             sx={{ maxWidth: 240, display: "block" }}
                           >
-                            <strong>Destino:</strong> {req.destination?.address}
+                            <strong>{t("Destino:", "Destination:")}</strong>{" "}
+                            {req.destination?.address}
                           </Typography>
                         </TableCell>
 
@@ -1644,11 +1886,11 @@ const B2BSolicitudesPage = () => {
                                 : "primary"
                             }
                             label={`${(
-                              req.vehicleCategory || "s/d"
+                              req.vehicleCategory || t("s/d", "N/A")
                             ).toUpperCase()} · ${
                               Number.isFinite(req.passengersCount)
                                 ? `${req.passengersCount} pax`
-                                : "pax s/d"
+                                : t("pax s/d", "pax N/A")
                             }`}
                             sx={{ fontWeight: 600 }}
                           />
@@ -1659,7 +1901,7 @@ const B2BSolicitudesPage = () => {
                               display="block"
                               fontWeight={600}
                             >
-                              Con Carga / Equipaje
+                              {t("Con Carga / Equipaje", "With Cargo / Luggage")}
                             </Typography>
                           )}
                         </TableCell>
@@ -1681,7 +1923,7 @@ const B2BSolicitudesPage = () => {
                           ) : (
                             <Chip
                               size="small"
-                              label="Sin asignar"
+                              label={t("Sin asignar", "Unassigned")}
                               color="warning"
                               variant="outlined"
                             />
@@ -1719,7 +1961,7 @@ const B2BSolicitudesPage = () => {
                             variant="outlined"
                             onClick={() => setSelectedRequestId(req.id)}
                           >
-                            Monitorear
+                            {t("Monitorear", "Monitor")}
                           </Button>
                         </TableCell>
                       </TableRow>
@@ -1770,7 +2012,10 @@ const B2BSolicitudesPage = () => {
 
             {/* Mapa de Monitoreo en Vivo (Google Maps API + RTDB) */}
             <Typography variant="subtitle2" fontWeight={700} mb={1}>
-              Monitoreo en Vivo de Ruta y Unidad (Google Maps API)
+              {t(
+                "Monitoreo en Vivo de Ruta y Unidad (Google Maps API)",
+                "Live Route & Vehicle Monitoring (Google Maps API)"
+              )}
             </Typography>
             <Box mb={2.5}>
               <GoogleTripTrackingMap
@@ -1786,7 +2031,10 @@ const B2BSolicitudesPage = () => {
 
             {/* Stepper de Estado en Tiempo Real */}
             <Typography variant="subtitle2" fontWeight={700} mb={1.5}>
-              Línea de Tiempo en Vivo (Sincronizada con Realtime Database)
+              {t(
+                "Línea de Tiempo en Vivo (Sincronizada con Realtime Database)",
+                "Live Timeline (Synced with Realtime Database)"
+              )}
             </Typography>
             <Card variant="outlined" sx={{ mb: 3, bgcolor: "#f8fafc" }}>
               <CardContent>
@@ -1796,7 +2044,7 @@ const B2BSolicitudesPage = () => {
                 >
                   {LIFECYCLE_STEPS.map((step) => (
                     <Step key={step.status}>
-                      <StepLabel>{step.label}</StepLabel>
+                      <StepLabel>{isEn ? step.labelEn : step.label}</StepLabel>
                     </Step>
                   ))}
                 </Stepper>
@@ -1807,10 +2055,16 @@ const B2BSolicitudesPage = () => {
             {(activeRequest as any).rawStatus === "pending_approval" && (
               <Alert severity="warning" sx={{ mb: 2.5 }}>
                 <Typography variant="subtitle2" fontWeight={700}>
-                  Reserva pendiente de doble validación (S6)
+                  {t(
+                    "Reserva pendiente de doble validación (S6)",
+                    "Booking pending dual approval (S6)"
+                  )}
                 </Typography>
                 <Typography variant="body2" sx={{ mb: 1.5 }}>
-                  Esta reserva fue creada por excepción por plataforma. Requiere aprobación de un segundo administrador antes de entrar al pool o poder asignarle conductor.
+                  {t(
+                    "Esta reserva fue creada por excepción por plataforma. Requiere aprobación de un segundo administrador antes de entrar al pool o poder asignarle conductor.",
+                    "This booking was created as a platform exception. It requires approval from a second administrator before entering the pool or being assigned a driver."
+                  )}
                 </Typography>
                 <Stack direction="row" spacing={1}>
                   <Button
@@ -1828,18 +2082,30 @@ const B2BSolicitudesPage = () => {
                         await approveScheduledTripForCompanyCallable({
                           scheduledTripId: schedId,
                         });
-                        toast.success("Reserva aprobada exitosamente y enviada al pool de conductores.");
+                        toast.success(
+                          t(
+                            "Reserva aprobada exitosamente y enviada al pool de conductores.",
+                            "Booking approved successfully and sent to the driver pool."
+                          )
+                        );
                         await fetchScheduledTrips();
                       } catch (err: any) {
                         toast.error(
-                          formatFriendlyError(err, "No se pudo aprobar la reserva.")
+                          formatFriendlyError(
+                            err,
+                            t(
+                              "No se pudo aprobar la reserva.",
+                              "Could not approve the booking."
+                            ),
+                            isEn
+                          )
                         );
                       } finally {
                         setUpdating(false);
                       }
                     }}
                   >
-                    Aprobar Reserva (S6)
+                    {t("Aprobar Reserva (S6)", "Approve Booking (S6)")}
                   </Button>
                   <Button
                     variant="outlined"
@@ -1848,11 +2114,22 @@ const B2BSolicitudesPage = () => {
                     disabled={updating}
                     onClick={() => {
                       openReasonModal({
-                        title: "Rechazar Reserva Corporativa B2B",
-                        description:
+                        title: t(
+                          "Rechazar Reserva Corporativa B2B",
+                          "Reject B2B Corporate Booking"
+                        ),
+                        description: t(
                           "Esta acción rechazará la reserva y liberará de inmediato el techo presupuestario retenido a la empresa (CF-86):",
-                        defaultReason: "Cancelación de reserva rechazada por motivos logísticos y operativos",
-                        confirmLabel: "Rechazar y Liberar Techo",
+                          "This action will reject the booking and immediately release the budget cap held for the company (CF-86):"
+                        ),
+                        defaultReason: t(
+                          "Cancelación de reserva rechazada por motivos logísticos y operativos",
+                          "Rejected booking cancelled for logistical and operational reasons"
+                        ),
+                        confirmLabel: t(
+                          "Rechazar y Liberar Techo",
+                          "Reject & Release Cap"
+                        ),
                         confirmColor: "error",
                         onConfirm: async (reason) => {
                           setUpdating(true);
@@ -1865,11 +2142,23 @@ const B2BSolicitudesPage = () => {
                               scheduledTripId: schedId,
                               reason,
                             });
-                            toast.success("Reserva rechazada y saldo retenido liberado.");
+                            toast.success(
+                              t(
+                                "Reserva rechazada y saldo retenido liberado.",
+                                "Booking rejected and held balance released."
+                              )
+                            );
                             await fetchScheduledTrips();
                           } catch (err: any) {
                             toast.error(
-                              formatFriendlyError(err, "No se pudo rechazar la reserva.")
+                              formatFriendlyError(
+                                err,
+                                t(
+                                  "No se pudo rechazar la reserva.",
+                                  "Could not reject the booking."
+                                ),
+                                isEn
+                              )
                             );
                           } finally {
                             setUpdating(false);
@@ -1878,7 +2167,7 @@ const B2BSolicitudesPage = () => {
                       });
                     }}
                   >
-                    Rechazar
+                    {t("Rechazar", "Reject")}
                   </Button>
                 </Stack>
               </Alert>
@@ -1887,13 +2176,19 @@ const B2BSolicitudesPage = () => {
             {/* Asignación / Reasignación de Conductor + Unidad */}
             <Typography variant="subtitle2" fontWeight={700} mb={1}>
               {activeRequest.status === "seeking_driver"
-                ? `Reasignar Conductor a Viaje Reportado (CF-87 · ${activeRequest.vehicleCategory.toUpperCase()})`
-                : `Despacho: Asignar Unidad y Conductor (${activeRequest.vehicleCategory.toUpperCase()})`}
+                ? t(
+                    `Reasignar Conductor a Viaje Reportado (CF-87 · ${activeRequest.vehicleCategory.toUpperCase()})`,
+                    `Reassign Driver to Reported Trip (CF-87 · ${activeRequest.vehicleCategory.toUpperCase()})`
+                  )
+                : t(
+                    `Despacho: Asignar Unidad y Conductor (${activeRequest.vehicleCategory.toUpperCase()})`,
+                    `Dispatch: Assign Vehicle & Driver (${activeRequest.vehicleCategory.toUpperCase()})`
+                  )}
             </Typography>
             {activeRequest.status === "seeking_driver" && activeRequest.notes && (
               <Alert severity="warning" sx={{ mb: 1.5, py: 0.5 }}>
                 <Typography variant="caption" fontWeight={600}>
-                  Motivo del reporte: {activeRequest.notes}
+                  {t("Motivo del reporte:", "Report reason:")} {activeRequest.notes}
                 </Typography>
               </Alert>
             )}
@@ -1902,28 +2197,37 @@ const B2BSolicitudesPage = () => {
                 select
                 fullWidth
                 size="small"
-                label="Unidad Compatible Disponible"
+                label={t(
+                  "Unidad Compatible Disponible",
+                  "Available Compatible Vehicle"
+                )}
                 value={selectedVehicleId}
                 onChange={(e) => setSelectedVehicleId(e.target.value)}
               >
-                <MenuItem value="">-- Seleccionar unidad --</MenuItem>
+                <MenuItem value="">
+                  {t("-- Seleccionar unidad --", "-- Select vehicle --")}
+                </MenuItem>
                 {compatibleVehicles.map((v) => {
                   const eligible = eligibleDrivers.find(
                     (e) => e.vehicleId === v.id || e.plate === v.plate
                   );
                   const driverLabel = eligible?.name
-                    ? `${eligible.name} (${eligible.online ? "En línea" : "Desconectado"})`
+                    ? `${eligible.name} (${
+                        eligible.online
+                          ? t("En línea", "Online")
+                          : t("Desconectado", "Offline")
+                      })`
                     : v.driverName
                       ? `${v.driverName}`
                       : v.driverId === "ZFpZfYKfuSf0T0c04wqnBNknkiw2"
-                        ? "Juan Perez (Asignado)"
+                        ? t("Juan Perez (Asignado)", "Juan Perez (Assigned)")
                         : v.driverId === "urvQaNuFtjTLMk5NHTgOtJ1vmVP2"
-                          ? "Conductor E2E (Asignado)"
+                          ? t("Conductor E2E (Asignado)", "E2E Driver (Assigned)")
                           : v.driverId
-                            ? "Conductor Asignado"
+                            ? t("Conductor Asignado", "Assigned Driver")
                             : eligible?.online
-                              ? "En línea"
-                              : "Sin conductor";
+                              ? t("En línea", "Online")
+                              : t("Sin conductor", "No driver");
                   return (
                     <MenuItem key={v.id} value={v.id}>
                       {v.plate} · {v.brand} {v.model} ({v.category.toUpperCase()}) —{" "}
@@ -1942,7 +2246,9 @@ const B2BSolicitudesPage = () => {
                 }
                 onClick={handleAssignVehicle}
               >
-                {activeRequest.status === "seeking_driver" ? "Reasignar" : "Asignar"}
+                {activeRequest.status === "seeking_driver"
+                  ? t("Reasignar", "Reassign")
+                  : t("Asignar", "Assign")}
               </Button>
             </Stack>
 
@@ -1954,7 +2260,10 @@ const B2BSolicitudesPage = () => {
               return (
                 <>
                   <Typography variant="subtitle2" fontWeight={700} mb={0.5}>
-                    Actualizar Estado Operativo en Tiempo Real (Soporte Operativo)
+                    {t(
+                      "Actualizar Estado Operativo en Tiempo Real (Soporte Operativo)",
+                      "Update Operational Status in Real Time (Operations Support)"
+                    )}
                   </Typography>
                   <Typography
                     variant="caption"
@@ -1962,9 +2271,10 @@ const B2BSolicitudesPage = () => {
                     display="block"
                     mb={1.5}
                   >
-                    Transiciones por conductor (App Driver) o por plataforma
-                    (platformAdvanceTrip) para destrabar viajes atascados: asignación,
-                    incidencias y cancelación pre-despacho.
+                    {t(
+                      "Transiciones por conductor (App Driver) o por plataforma (platformAdvanceTrip) para destrabar viajes atascados: asignación, incidencias y cancelación pre-despacho.",
+                      "Transitions by driver (Driver App) or by platform (platformAdvanceTrip) to unstick trips: assignment, incidents, and pre-dispatch cancellation."
+                    )}
                   </Typography>
                   <Grid container spacing={1} mb={3}>
                     <Grid size={{ xs: 6 }}>
@@ -1983,7 +2293,7 @@ const B2BSolicitudesPage = () => {
                         }
                         onClick={() => handlePlatformAdvance("accepted")}
                       >
-                        En Camino Al Origen
+                        {t("En Camino Al Origen", "En Route to Pickup")}
                       </Button>
                     </Grid>
                     <Grid size={{ xs: 6 }}>
@@ -2003,7 +2313,7 @@ const B2BSolicitudesPage = () => {
                         }
                         onClick={() => handlePlatformAdvance("driver_arrived")}
                       >
-                        Conductor En Punto
+                        {t("Conductor En Punto", "Driver Arrived")}
                       </Button>
                     </Grid>
                     <Grid size={{ xs: 6 }}>
@@ -2025,7 +2335,7 @@ const B2BSolicitudesPage = () => {
                         }
                         onClick={() => handlePlatformAdvance("in_progress")}
                       >
-                        Iniciar Viaje (En Curso)
+                        {t("Iniciar Viaje (En Curso)", "Start Trip (In Service)")}
                       </Button>
                     </Grid>
                     <Grid size={{ xs: 6 }}>
@@ -2047,7 +2357,7 @@ const B2BSolicitudesPage = () => {
                         }
                         onClick={() => handlePlatformAdvance("completed")}
                       >
-                        Marcar Completado
+                        {t("Marcar Completado", "Mark Completed")}
                       </Button>
                     </Grid>
               <Grid
@@ -2078,8 +2388,14 @@ const B2BSolicitudesPage = () => {
                   {activeRequest.status === "inService" ||
                   activeRequest.status === "driverArrived" ||
                   activeRequest.status === "arrived"
-                    ? "Reportar Problema en Ruta (reportTripProblem)"
-                    : "Baja Conductor (`seeking_driver`)"}
+                    ? t(
+                        "Reportar Problema en Ruta (reportTripProblem)",
+                        "Report Problem En Route (reportTripProblem)"
+                      )
+                    : t(
+                        "Baja Conductor (`seeking_driver`)",
+                        "Driver Drop-off (`seeking_driver`)"
+                      )}
                 </Button>
               </Grid>
               {/* CF-87 Corrección 13: Quitar cualquier botón que cancele un viaje in_progress o arrived */}
@@ -2098,7 +2414,10 @@ const B2BSolicitudesPage = () => {
                       disabled={updating}
                       onClick={() => handleTransitionStatus("cancelled")}
                     >
-                      Cancelar Reserva (Liberar Techo)
+                      {t(
+                        "Cancelar Reserva (Liberar Techo)",
+                        "Cancel Booking (Release Cap)"
+                      )}
                     </Button>
                   </Grid>
                 )}
@@ -2115,9 +2434,19 @@ const B2BSolicitudesPage = () => {
                     display="block"
                     mb={1}
                   >
-                    Adelantar la hora mueve <code>scheduledPickupAt</code> al momento vía
-                    <code>platformShiftScheduledPickup</code> (CF-93); no toca precio, techo ni
-                    estado. La reserva queda con quién, cuándo y por qué.
+                    {isEn ? (
+                      <>
+                        Shifting the pickup time moves <code>scheduledPickupAt</code> to now via{" "}
+                        <code>platformShiftScheduledPickup</code> (CF-93); it does not alter price,
+                        cap, or status. The booking records who, when, and why.
+                      </>
+                    ) : (
+                      <>
+                        Adelantar la hora mueve <code>scheduledPickupAt</code> al momento vía{" "}
+                        <code>platformShiftScheduledPickup</code> (CF-93); no toca precio, techo ni
+                        estado. La reserva queda con quién, cuándo y por qué.
+                      </>
+                    )}
                   </Typography>
                   <Button
                     fullWidth
@@ -2128,7 +2457,7 @@ const B2BSolicitudesPage = () => {
                     disabled={updating}
                     onClick={handleShiftScheduledPickup}
                   >
-                    Adelantar hora
+                    {t("Adelantar hora", "Shift pickup time")}
                   </Button>
                 </Grid>
               )}
@@ -2144,9 +2473,19 @@ const B2BSolicitudesPage = () => {
                     display="block"
                     mb={1}
                   >
-                    Despachar la reserva crea <code>trips/&#123;scheduledTripId&#125;</code> y la deja en el
-                    canal vía <code>platformDispatchScheduledTrip</code>; no cambia de conductor ni
-                    de vehículo. El motivo queda en la auditoría del despacho.
+                    {isEn ? (
+                      <>
+                        Dispatching the booking creates <code>trips/&#123;scheduledTripId&#125;</code> and puts it
+                        on the channel via <code>platformDispatchScheduledTrip</code>; it does not change driver
+                        or vehicle. The reason is stored in the dispatch audit log.
+                      </>
+                    ) : (
+                      <>
+                        Despachar la reserva crea <code>trips/&#123;scheduledTripId&#125;</code> y la deja en el
+                        canal vía <code>platformDispatchScheduledTrip</code>; no cambia de conductor ni
+                        de vehículo. El motivo queda en la auditoría del despacho.
+                      </>
+                    )}
                   </Typography>
                   <Button
                     fullWidth
@@ -2157,7 +2496,7 @@ const B2BSolicitudesPage = () => {
                     disabled={updating}
                     onClick={handleDispatchScheduledTrip}
                   >
-                    Despachar reserva
+                    {t("Despachar reserva", "Dispatch booking")}
                   </Button>
                 </Grid>
               )}
@@ -2167,7 +2506,10 @@ const B2BSolicitudesPage = () => {
                 (activeRequest as any).status === "pending_approval") && (
                 <Grid size={{ xs: 12 }}>
                   <Alert severity="info" sx={{ mb: 1 }}>
-                    Esta reserva fue creada por vía de excepción (S6) y requiere aprobación de un administrador diferente al creador (cuatro ojos).
+                    {t(
+                      "Esta reserva fue creada por vía de excepción (S6) y requiere aprobación de un administrador diferente al creador (cuatro ojos).",
+                      "This booking was created via exception (S6) and requires approval from an administrator other than the creator (four-eyes)."
+                    )}
                   </Alert>
                   <Stack direction="row" spacing={1}>
                     <Button
@@ -2185,18 +2527,30 @@ const B2BSolicitudesPage = () => {
                           await approveScheduledTripForCompanyCallable({
                             scheduledTripId: schedId,
                           });
-                          toast.success("Reserva aprobada y enviada al pool de conductores.");
+                          toast.success(
+                            t(
+                              "Reserva aprobada y enviada al pool de conductores.",
+                              "Booking approved and sent to the driver pool."
+                            )
+                          );
                           await fetchScheduledTrips();
                         } catch (err: any) {
                           toast.error(
-                            formatFriendlyError(err, "No se pudo aprobar la reserva.")
+                            formatFriendlyError(
+                              err,
+                              t(
+                                "No se pudo aprobar la reserva.",
+                                "Could not approve the booking."
+                              ),
+                              isEn
+                            )
                           );
                         } finally {
                           setUpdating(false);
                         }
                       }}
                     >
-                      Aprobar Reserva (S6)
+                      {t("Aprobar Reserva (S6)", "Approve Booking (S6)")}
                     </Button>
                     <Button
                       variant="outlined"
@@ -2205,11 +2559,22 @@ const B2BSolicitudesPage = () => {
                       disabled={updating}
                       onClick={() => {
                         openReasonModal({
-                          title: "Rechazar Reserva Corporativa B2B",
-                          description:
+                          title: t(
+                            "Rechazar Reserva Corporativa B2B",
+                            "Reject B2B Corporate Booking"
+                          ),
+                          description: t(
                             "Esta acción rechazará la reserva y liberará de inmediato el techo presupuestario retenido a la empresa (CF-86):",
-                          defaultReason: "Cancelación de reserva rechazada por motivos logísticos y operativos",
-                          confirmLabel: "Rechazar y Liberar Techo",
+                            "This action will reject the booking and immediately release the budget cap held for the company (CF-86):"
+                          ),
+                          defaultReason: t(
+                            "Cancelación de reserva rechazada por motivos logísticos y operativos",
+                            "Rejected booking cancelled for logistical and operational reasons"
+                          ),
+                          confirmLabel: t(
+                            "Rechazar y Liberar Techo",
+                            "Reject & Release Cap"
+                          ),
                           confirmColor: "error",
                           onConfirm: async (reason) => {
                             setUpdating(true);
@@ -2222,11 +2587,23 @@ const B2BSolicitudesPage = () => {
                                 scheduledTripId: schedId,
                                 reason: reason.trim().slice(0, 500),
                               });
-                              toast.success("Reserva rechazada. El techo presupuestario ha sido liberado.");
+                              toast.success(
+                                t(
+                                  "Reserva rechazada. El techo presupuestario ha sido liberado.",
+                                  "Booking rejected. The budget cap has been released."
+                                )
+                              );
                               await fetchScheduledTrips();
                             } catch (err: any) {
                               toast.error(
-                                formatFriendlyError(err, "No se pudo rechazar la reserva.")
+                                formatFriendlyError(
+                                  err,
+                                  t(
+                                    "No se pudo rechazar la reserva.",
+                                    "Could not reject the booking."
+                                  ),
+                                  isEn
+                                )
                               );
                             } finally {
                               setUpdating(false);
@@ -2235,7 +2612,7 @@ const B2BSolicitudesPage = () => {
                         });
                       }}
                     >
-                      Rechazar Reserva (S6)
+                      {t("Rechazar Reserva (S6)", "Reject Booking (S6)")}
                     </Button>
                   </Stack>
                 </Grid>
@@ -2251,7 +2628,7 @@ const B2BSolicitudesPage = () => {
             <Stack spacing={1.5}>
               <Box>
                 <Typography variant="caption" color="textSecondary">
-                  ORIGEN
+                  {t("ORIGEN", "ORIGIN")}
                 </Typography>
                 <Typography variant="body2" fontWeight={600}>
                   {activeRequest.origin?.address}
@@ -2261,7 +2638,7 @@ const B2BSolicitudesPage = () => {
               {activeRequest.stops && activeRequest.stops.length > 0 && (
                 <Box>
                   <Typography variant="caption" color="primary.main" fontWeight={700}>
-                    PARADAS INTERMEDIAS ({activeRequest.stops.length})
+                    {t("PARADAS INTERMEDIAS", "INTERMEDIATE STOPS")} ({activeRequest.stops.length})
                   </Typography>
                   {activeRequest.stops.map((st, idx) => (
                     <Typography key={idx} variant="body2">
@@ -2273,7 +2650,11 @@ const B2BSolicitudesPage = () => {
 
               <Box>
                 <Typography variant="caption" color="textSecondary">
-                  DESTINO ({activeRequest.roundTrip ? "IDA Y VUELTA" : "SOLO IDA"})
+                  {t("DESTINO", "DESTINATION")} (
+                  {activeRequest.roundTrip
+                    ? t("IDA Y VUELTA", "ROUND TRIP")
+                    : t("SOLO IDA", "ONE WAY")}
+                  )
                 </Typography>
                 <Typography variant="body2" fontWeight={600}>
                   {activeRequest.destination?.address}
@@ -2283,11 +2664,13 @@ const B2BSolicitudesPage = () => {
               <Stack direction="row" spacing={2}>
                 <Box flex={1}>
                   <Typography variant="caption" color="textSecondary">
-                    PASAJEROS ({
-                      Number.isFinite(activeRequest.passengersCount)
+                    {t("PASAJEROS", "PASSENGERS")} ({isEn
+                      ? Number.isFinite(activeRequest.passengersCount)
                         ? activeRequest.passengersCount
-                        : "s/d"
-                    })
+                        : "N/A"
+                      : Number.isFinite(activeRequest.passengersCount)
+                        ? activeRequest.passengersCount
+                        : "s/d"})
                   </Typography>
                   <Typography variant="body2" fontWeight={600}>
                     {(activeRequest.passengerNames || []).join(", ") ||
@@ -2296,19 +2679,20 @@ const B2BSolicitudesPage = () => {
                 </Box>
                 <Box flex={1}>
                   <Typography variant="caption" color="textSecondary">
-                    CARGA / EQUIPAJE
+                    {t("CARGA / EQUIPAJE", "CARGO / LUGGAGE")}
                   </Typography>
                   <Typography variant="body2" fontWeight={600}>
                     {activeRequest.hasCargo
-                      ? activeRequest.cargoDescription || "Sí incluye carga"
-                      : "Sin carga especial"}
+                      ? activeRequest.cargoDescription ||
+                        t("Sí incluye carga", "Includes cargo")
+                      : t("Sin carga especial", "No special cargo")}
                   </Typography>
                 </Box>
               </Stack>
 
               <Alert severity="success" sx={{ mt: 1 }}>
                 <Typography variant="subtitle2" fontWeight={700}>
-                  Tarifa Oficial Aplicada: $
+                  {t("Tarifa Oficial Aplicada:", "Official Applied Fare:")} $
                   {Number(
                     activeRequest.finalAmount ??
                       activeRequest.tariffApplied?.calculatedAmount ??
@@ -2320,36 +2704,44 @@ const B2BSolicitudesPage = () => {
                     Cuando no la trae no se rellena con la de la tabla: se dice que
                     falta. El «mínimo» del país es un piso de DISTANCIA. */}
                 <Typography variant="caption">
-                  Distancia facturable:{" "}
+                  {t("Distancia facturable:", "Billable distance:")}{" "}
                   {typeof activeRequest.estimatedDistanceKm === "number"
                     ? `${activeRequest.estimatedDistanceKm} ${
                         activeRequest.tariffApplied?.distanceUnit ?? "km"
                       }`
-                    : "sin dato"}{" "}
-                  · Tarifa/km:{" "}
+                    : t("sin dato", "no data")}{" "}
+                  · {t("Tarifa/km:", "Rate/km:")}{" "}
                   {typeof activeRequest.tariffApplied?.ratePerKm === "number"
                     ? `$${activeRequest.tariffApplied.ratePerKm.toFixed(2)}`
+                    : isEn
+                    ? "pending quote"
                     : "pendiente de cotización"}{" "}
-                  · Piso de distancia:{" "}
+                  · {t("Piso de distancia", "Distance floor")}:{" "}
                   {typeof activeRequest.tariffApplied?.minimumDistanceKm ===
                   "number"
                     ? `${activeRequest.tariffApplied.minimumDistanceKm} ${
                         activeRequest.tariffApplied?.distanceUnit ?? "km"
                       }`
-                    : "piso sin dato"}
+                    : t("piso sin dato", "no floor data")}
                 </Typography>
               </Alert>
 
               {eligibleDrivers.length > 0 && (
                 <Card variant="outlined" sx={{ p: 1.5, bgcolor: "#f8fafc" }}>
                   <Typography variant="caption" fontWeight={700} color="primary">
-                    CANDIDATOS ELEGIBLES VALIDADOS POR BACKEND (CF-57 · {eligibleDrivers.length})
+                    {t(
+                      `CANDIDATOS ELEGIBLES VALIDADOS POR BACKEND (CF-57 · ${eligibleDrivers.length})`,
+                      `BACKEND-VALIDATED ELIGIBLE CANDIDATES (CF-57 · ${eligibleDrivers.length})`
+                    )}
                   </Typography>
                   <Stack spacing={0.5} mt={0.5}>
                     {eligibleDrivers.map((ed) => (
                       <Typography key={ed.vehicleId} variant="caption">
                         • <strong>{ed.name}</strong> ({ed.plate} · {ed.brand}{" "}
-                        {ed.model}) — {ed.online ? "En línea" : "Desconectado"}
+                        {ed.model}) —{" "}
+                        {ed.online
+                          ? t("En línea", "Online")
+                          : t("Desconectado", "Offline")}
                       </Typography>
                     ))}
                   </Stack>
@@ -2359,7 +2751,10 @@ const B2BSolicitudesPage = () => {
               {/* Incidencias (CF-63 / CF-64) y Bitácora de Eventos (CF-61) */}
               <Divider sx={{ my: 1 }} />
               <Typography variant="subtitle2" fontWeight={700}>
-                Incidencias del Traslado ({tripIncidents.length}) y Bitácora (CF-61 / CF-64)
+                {t(
+                  `Incidencias del Traslado (${tripIncidents.length}) y Bitácora (CF-61 / CF-64)`,
+                  `Trip Incidents (${tripIncidents.length}) & Audit Log (CF-61 / CF-64)`
+                )}
               </Typography>
 
               {tripIncidents.length > 0 && (
@@ -2376,7 +2771,8 @@ const B2BSolicitudesPage = () => {
                         alignItems="center"
                       >
                         <Typography variant="caption" fontWeight={700}>
-                          {inc.type.toUpperCase()} · Severidad: {inc.severity}
+                          {inc.type.toUpperCase()} · {t("Severidad:", "Severity:")}{" "}
+                          {inc.severity}
                         </Typography>
                         <Chip size="small" label={inc.status} color="warning" />
                       </Stack>
@@ -2389,24 +2785,34 @@ const B2BSolicitudesPage = () => {
                             <TextField
                               select
                               size="small"
-                              label="Resolución (CF-64)"
+                              label={t("Resolución (CF-64)", "Resolution (CF-64)")}
                               value={resolutionCode}
                               onChange={(e) =>
                                 setResolutionCode(e.target.value as any)
                               }
                               sx={{ minWidth: 160 }}
                             >
-                              <MenuItem value="no_action">Sin acción (Descartar)</MenuItem>
-                              <MenuItem value="driver_warning">Advertencia conductor</MenuItem>
-                              <MenuItem value="company_credit">Crédito empresa</MenuItem>
-                              <MenuItem value="trip_cancelled">Viaje cancelado</MenuItem>
-                              <MenuItem value="trip_refunded">Viaje reembolsado</MenuItem>
-                              <MenuItem value="other">Otro</MenuItem>
+                              <MenuItem value="no_action">
+                                {t("Sin acción (Descartar)", "No action (Dismiss)")}
+                              </MenuItem>
+                              <MenuItem value="driver_warning">
+                                {t("Advertencia conductor", "Driver warning")}
+                              </MenuItem>
+                              <MenuItem value="company_credit">
+                                {t("Crédito empresa", "Company credit")}
+                              </MenuItem>
+                              <MenuItem value="trip_cancelled">
+                                {t("Viaje cancelado", "Trip cancelled")}
+                              </MenuItem>
+                              <MenuItem value="trip_refunded">
+                                {t("Viaje reembolsado", "Trip refunded")}
+                              </MenuItem>
+                              <MenuItem value="other">{t("Otro", "Other")}</MenuItem>
                             </TextField>
                             <TextField
                               size="small"
                               fullWidth
-                              label="Nota de resolución"
+                              label={t("Nota de resolución", "Resolution note")}
                               value={resolutionNote}
                               onChange={(e) => setResolutionNote(e.target.value)}
                             />
@@ -2418,13 +2824,14 @@ const B2BSolicitudesPage = () => {
                                 handleResolveIncident(inc.incidentId)
                               }
                             >
-                              Resolver
+                              {t("Resolver", "Resolve")}
                             </Button>
                           </Stack>
                         </Stack>
                       ) : (
                         <Typography variant="caption" color="success.main">
-                          Resuelta ({inc.resolutionCode}): {inc.resolutionNote}
+                          {t("Resuelta", "Resolved")} ({inc.resolutionCode}):{" "}
+                          {inc.resolutionNote}
                         </Typography>
                       )}
                     </Card>
@@ -2435,7 +2842,10 @@ const B2BSolicitudesPage = () => {
               {tripEvents.length > 0 && (
                 <Card variant="outlined" sx={{ p: 1.5, bgcolor: "#f8fafc" }}>
                   <Typography variant="caption" fontWeight={700} color="textSecondary">
-                    BITÁCORA DE AUDITORÍA DEL SERVIDOR (CF-61 · {tripEvents.length})
+                    {t(
+                      `BITÁCORA DE AUDITORÍA DEL SERVIDOR (CF-61 · ${tripEvents.length})`,
+                      `SERVER AUDIT LOG (CF-61 · ${tripEvents.length})`
+                    )}
                   </Typography>
                   <Stack spacing={0.5} mt={0.5}>
                     {tripEvents.map((ev) => (
@@ -2468,13 +2878,16 @@ const B2BSolicitudesPage = () => {
           <TextField
             autoFocus
             margin="dense"
-            label="Motivo obligatorio (máx 500 caracteres)"
+            label={t(
+              "Motivo obligatorio (máx 500 caracteres)",
+              "Required reason (max 500 characters)"
+            )}
             fullWidth
             multiline
             rows={3}
             value={reasonInput}
             onChange={(e) => setReasonInput(e.target.value.slice(0, 500))}
-            helperText={`${reasonInput.length}/500 caracteres`}
+            helperText={`${reasonInput.length}/500 ${t("caracteres", "characters")}`}
             error={reasonInput.trim().length === 0}
           />
         </DialogContent>
@@ -2483,7 +2896,7 @@ const B2BSolicitudesPage = () => {
             onClick={() => setReasonDialog((prev) => ({ ...prev, open: false }))}
             disabled={updating}
           >
-            Cancelar
+            {t("Cancelar", "Cancel")}
           </Button>
           <Button
             variant="contained"
@@ -2496,7 +2909,11 @@ const B2BSolicitudesPage = () => {
               await reasonDialog.onConfirm(text);
             }}
           >
-            {updating ? <CircularProgress size={20} /> : reasonDialog.confirmLabel}
+            {updating ? (
+              <CircularProgress size={20} />
+            ) : (
+              reasonDialog.confirmLabel || t("Confirmar", "Confirm")
+            )}
           </Button>
         </DialogActions>
       </Dialog>

@@ -47,6 +47,7 @@ import {
   listPlatformScheduledTripsCallable,
   listPlatformTripsCallable,
 } from "@/utils/functions";
+import { useLanguage } from "@/contexts/LanguageContext";
 
 const ACTIVE_STATUSES = [
   "requested",
@@ -78,6 +79,7 @@ const CATEGORY_CHART_COLORS = [
 
 const B2BDashboardPage = () => {
   const router = useRouter();
+  const { isEn, t } = useLanguage();
   const [requests, setRequests] = useState<B2BServiceRequest[]>([]);
   const [companies, setCompanies] = useState<B2BCompany[]>([]);
   const [vehicles, setVehicles] = useState<B2BVehicle[]>([]);
@@ -229,8 +231,8 @@ const B2BDashboardPage = () => {
     billableList.forEach((r) => {
       const key = `${r.companyId}_${r.costCenterName || "General"}`;
       const prev = costCenterMap.get(key) || {
-        name: r.costCenterName || "General",
-        companyName: r.companyName || "Empresa B2B",
+        name: r.costCenterName || t("General", "General"),
+        companyName: r.companyName || t("Empresa B2B", "B2B Company"),
         count: 0,
         amount: 0,
       };
@@ -251,14 +253,20 @@ const B2BDashboardPage = () => {
         (a, b) => b.amount - a.amount
       ),
     };
-  }, [filteredRequests]);
+  }, [filteredRequests, t]);
 
   const totalRequestsCount = Math.max(1, filteredRequests.length);
 
   return (
     <PageContainer
-      title="Dashboard B2B El Salvador | Lilo Corporativo"
-      description="Indicadores en tiempo real, gasto acumulado, gráficas por categoría y centro de costo e historial centralizado"
+      title={t(
+        "Dashboard B2B El Salvador | Lilo Corporativo",
+        "B2B Dashboard El Salvador | Lilo Corporate"
+      )}
+      description={t(
+        "Indicadores en tiempo real, gasto acumulado, gráficas por categoría y centro de costo e historial centralizado",
+        "Real-time indicators, cumulative spend, charts by category and cost center, and centralized history"
+      )}
     >
       <Box>
         <Stack
@@ -270,10 +278,13 @@ const B2BDashboardPage = () => {
         >
           <Box>
             <Typography variant="h4" fontWeight={700}>
-              Dashboard Corporativo B2B (H2.3)
+              {t("Dashboard Corporativo B2B (H2.3)", "B2B Corporate Dashboard (H2.3)")}
             </Typography>
             <Typography variant="body2" color="textSecondary">
-              Monitoreo ejecutivo en tiempo real de traslados, consumo presupuestario y operación en El Salvador
+              {t(
+                "Monitoreo ejecutivo en tiempo real de traslados, consumo presupuestario y operación en El Salvador",
+                "Real-time executive monitoring of trips, budget consumption, and operations in El Salvador"
+              )}
             </Typography>
           </Box>
 
@@ -281,12 +292,14 @@ const B2BDashboardPage = () => {
             <TextField
               select
               size="small"
-              label="Empresa Corporativa"
+              label={t("Empresa Corporativa", "Corporate Company")}
               value={selectedCompanyId}
               onChange={(e) => setSelectedCompanyId(e.target.value)}
               sx={{ minWidth: 220 }}
             >
-              <MenuItem value="all">Todas las Empresas SV</MenuItem>
+              <MenuItem value="all">
+                {t("Todas las Empresas SV", "All SV Companies")}
+              </MenuItem>
               {companies.map((c) => (
                 <MenuItem key={c.id} value={c.id}>
                   {c.tradeName || c.legalName}
@@ -297,14 +310,14 @@ const B2BDashboardPage = () => {
             <TextField
               select
               size="small"
-              label="Periodo"
+              label={t("Periodo", "Period")}
               value={periodFilter}
               onChange={(e) => setPeriodFilter(e.target.value as any)}
               sx={{ minWidth: 150 }}
             >
-              <MenuItem value="week">Últimos 7 días</MenuItem>
-              <MenuItem value="month">Últimos 30 días</MenuItem>
-              <MenuItem value="all">Histórico Total</MenuItem>
+              <MenuItem value="week">{t("Últimos 7 días", "Last 7 days")}</MenuItem>
+              <MenuItem value="month">{t("Últimos 30 días", "Last 30 days")}</MenuItem>
+              <MenuItem value="all">{t("Histórico Total", "All Time")}</MenuItem>
             </TextField>
 
             <Button
@@ -312,7 +325,7 @@ const B2BDashboardPage = () => {
               startIcon={<IconPlus size={18} />}
               onClick={() => router.push("/Solicitudes/nueva")}
             >
-              Nueva Solicitud B2B
+              {t("Nueva Solicitud B2B", "New B2B Request")}
             </Button>
           </Stack>
         </Stack>
@@ -340,7 +353,7 @@ const B2BDashboardPage = () => {
                       color="textSecondary"
                       fontWeight={700}
                     >
-                      SOLICITUDES EN CURSO
+                      {t("SOLICITUDES EN CURSO", "ACTIVE REQUESTS")}
                     </Typography>
                     <Typography
                       variant="h3"
@@ -350,7 +363,7 @@ const B2BDashboardPage = () => {
                       {metrics.inProgress}
                     </Typography>
                     <Typography variant="caption" color="textSecondary">
-                      Activas o en ruta ahora
+                      {t("Activas o en ruta ahora", "Active or en route now")}
                     </Typography>
                   </Box>
                   <IconClock size={36} color="#f59e0b" />
@@ -373,7 +386,7 @@ const B2BDashboardPage = () => {
                       color="textSecondary"
                       fontWeight={700}
                     >
-                      SERVICIOS COMPLETADOS
+                      {t("SERVICIOS COMPLETADOS", "COMPLETED SERVICES")}
                     </Typography>
                     <Typography
                       variant="h3"
@@ -383,7 +396,9 @@ const B2BDashboardPage = () => {
                       {metrics.completed}
                     </Typography>
                     <Typography variant="caption" color="textSecondary">
-                      De {filteredRequests.length} solicitudes totales
+                      {isEn
+                        ? `Of ${filteredRequests.length} total requests`
+                        : `De ${filteredRequests.length} solicitudes totales`}
                     </Typography>
                   </Box>
                   <IconCheck size={36} color="#16a34a" />
@@ -406,7 +421,7 @@ const B2BDashboardPage = () => {
                       color="textSecondary"
                       fontWeight={700}
                     >
-                      GASTO ACUMULADO (USD)
+                      {t("GASTO ACUMULADO (USD)", "CUMULATIVE SPEND (USD)")}
                     </Typography>
                     <Typography
                       variant="h3"
@@ -416,7 +431,7 @@ const B2BDashboardPage = () => {
                       ${metrics.totalSpend.toFixed(2)}
                     </Typography>
                     <Typography variant="caption" color="textSecondary">
-                      Tarifa oficial B2B SV
+                      {t("Tarifa oficial B2B SV", "Official B2B SV tariff")}
                     </Typography>
                   </Box>
                   <IconCurrencyDollar size={36} color="#2563eb" />
@@ -439,13 +454,14 @@ const B2BDashboardPage = () => {
                       color="textSecondary"
                       fontWeight={700}
                     >
-                      KILÓMETROS RECORRIDOS
+                      {t("KILÓMETROS RECORRIDOS", "KILOMETERS TRAVELED")}
                     </Typography>
                     <Typography variant="h3" fontWeight={800}>
                       {metrics.totalKm} km
                     </Typography>
                     <Typography variant="caption" color="textSecondary">
-                      {vehicles.filter((v) => v.status === "active").length} unidades operativas
+                      {vehicles.filter((v) => v.status === "active").length}{" "}
+                      {t("unidades operativas", "active units")}
                     </Typography>
                   </Box>
                   <IconRoad size={36} color="#64748b" />
@@ -459,8 +475,14 @@ const B2BDashboardPage = () => {
         <Grid container spacing={3} mb={3}>
           <Grid size={{ xs: 12, md: 6 }}>
             <DashboardCard
-              title="Distribución por Categoría Vehicular"
-              subtitle="Demanda por categoría del catálogo en el periodo seleccionado"
+              title={t(
+                "Distribución por Categoría Vehicular",
+                "Distribution by Vehicle Category"
+              )}
+              subtitle={t(
+                "Demanda por categoría del catálogo en el periodo seleccionado",
+                "Demand by catalog category in the selected period"
+              )}
             >
               <Stack spacing={2.5} mt={1}>
                 {Object.entries(metrics.byCategory)
@@ -473,10 +495,12 @@ const B2BDashboardPage = () => {
                         mb={0.5}
                       >
                         <Typography variant="body2" fontWeight={600}>
-                          {categoryId.toUpperCase()}
+                          {categoryId === "s/d"
+                            ? t("S/D", "N/A")
+                            : categoryId.toUpperCase()}
                         </Typography>
                         <Typography variant="body2" fontWeight={700}>
-                          {count} servicios
+                          {count} {t("servicios", "services")}
                         </Typography>
                       </Stack>
                       <LinearProgress
@@ -493,7 +517,10 @@ const B2BDashboardPage = () => {
                   ))}
                 {Object.keys(metrics.byCategory).length === 0 && (
                   <Typography variant="body2" color="textSecondary">
-                    No hay servicios registrados en este periodo.
+                    {t(
+                      "No hay servicios registrados en este periodo.",
+                      "No services recorded in this period."
+                    )}
                   </Typography>
                 )}
               </Stack>
@@ -502,12 +529,21 @@ const B2BDashboardPage = () => {
 
           <Grid size={{ xs: 12, md: 6 }}>
             <DashboardCard
-              title="Consumo por Centro de Costo / Departamento"
-              subtitle="Gasto corporativo acumulado en el periodo seleccionado"
+              title={t(
+                "Consumo por Centro de Costo / Departamento",
+                "Spend by Cost Center / Department"
+              )}
+              subtitle={t(
+                "Gasto corporativo acumulado en el periodo seleccionado",
+                "Cumulative corporate spend in the selected period"
+              )}
             >
               {metrics.costCenters.length === 0 ? (
                 <Typography variant="body2" color="textSecondary" py={3}>
-                  No hay consumos registrados en este periodo.
+                  {t(
+                    "No hay consumos registrados en este periodo.",
+                    "No spend recorded in this period."
+                  )}
                 </Typography>
               ) : (
                 <Stack spacing={2} mt={1}>
@@ -523,7 +559,7 @@ const B2BDashboardPage = () => {
                             {cc.name}
                           </Typography>
                           <Typography variant="caption" color="textSecondary">
-                            {cc.companyName} · {cc.count} traslado(s)
+                            {cc.companyName} · {cc.count} {t("traslado(s)", "trip(s)")}
                           </Typography>
                         </Box>
                         <Chip
@@ -544,15 +580,21 @@ const B2BDashboardPage = () => {
 
         {/* Historial Centralizado de Traslados en Tiempo Real */}
         <DashboardCard
-          title="Historial Centralizado de Traslados B2B"
-          subtitle="Últimas solicitudes corporativas sincronizadas en tiempo real"
+          title={t(
+            "Historial Centralizado de Traslados B2B",
+            "Centralized B2B Trip History"
+          )}
+          subtitle={t(
+            "Últimas solicitudes corporativas sincronizadas en tiempo real",
+            "Latest corporate requests synced in real time"
+          )}
           action={
             <Button
               size="small"
               endIcon={<IconArrowRight size={16} />}
               onClick={() => router.push("/Solicitudes")}
             >
-              Ver Monitoreo Completo
+              {t("Ver Monitoreo Completo", "View Full Monitoring")}
             </Button>
           }
         >
@@ -563,14 +605,17 @@ const B2BDashboardPage = () => {
           ) : filteredRequests.length === 0 ? (
             <Box textAlign="center" py={5}>
               <Typography variant="body1" color="textSecondary" mb={2}>
-                Aún no hay solicitudes registradas para los filtros seleccionados.
+                {t(
+                  "Aún no hay solicitudes registradas para los filtros seleccionados.",
+                  "No requests recorded yet for the selected filters."
+                )}
               </Typography>
               <Button
                 variant="contained"
                 startIcon={<IconPlus size={18} />}
                 onClick={() => router.push("/Solicitudes/nueva")}
               >
-                Crear Solicitud de Traslado
+                {t("Crear Solicitud de Traslado", "Create Trip Request")}
               </Button>
             </Box>
           ) : (
@@ -578,13 +623,17 @@ const B2BDashboardPage = () => {
               <Table sx={{ minWidth: 850 }}>
                 <TableHead>
                   <TableRow>
-                    <TableCell>Folio</TableCell>
-                    <TableCell>Empresa / Centro de Costo</TableCell>
-                    <TableCell>Ruta (Origen → Destino)</TableCell>
-                    <TableCell>Categoría & Pax</TableCell>
-                    <TableCell>Conductor / Unidad</TableCell>
-                    <TableCell align="right">Tarifa USD</TableCell>
-                    <TableCell align="center">Estado en Vivo</TableCell>
+                    <TableCell>{t("Folio", "Folio / ID")}</TableCell>
+                    <TableCell>
+                      {t("Empresa / Centro de Costo", "Company / Cost Center")}
+                    </TableCell>
+                    <TableCell>
+                      {t("Ruta (Origen → Destino)", "Route (Origin → Destination)")}
+                    </TableCell>
+                    <TableCell>{t("Categoría & Pax", "Category & Pax")}</TableCell>
+                    <TableCell>{t("Conductor / Unidad", "Driver / Vehicle")}</TableCell>
+                    <TableCell align="right">{t("Tarifa USD", "Fare USD")}</TableCell>
+                    <TableCell align="center">{t("Estado en Vivo", "Live Status")}</TableCell>
                   </TableRow>
                 </TableHead>
                 <TableBody>
@@ -600,8 +649,10 @@ const B2BDashboardPage = () => {
                           {req.folio}
                         </Typography>
                         <Typography variant="caption" color="textSecondary">
-                          {req.roundTrip ? "Ida y Vuelta" : "Solo Ida"} ·{" "}
-                          {req.estimatedDistanceKm} km
+                          {req.roundTrip
+                            ? t("Ida y Vuelta", "Round Trip")
+                            : t("Solo Ida", "One Way")}{" "}
+                          · {req.estimatedDistanceKm} km
                         </Typography>
                       </TableCell>
                       <TableCell>
@@ -609,7 +660,7 @@ const B2BDashboardPage = () => {
                           {req.companyName}
                         </Typography>
                         <Typography variant="caption" color="textSecondary">
-                          CC: {req.costCenterName || "General"}
+                          CC: {req.costCenterName || t("General", "General")}
                         </Typography>
                       </TableCell>
                       <TableCell>
@@ -618,7 +669,7 @@ const B2BDashboardPage = () => {
                           noWrap
                           sx={{ maxWidth: 250 }}
                         >
-                          <strong>De:</strong> {req.origin?.address}
+                          <strong>{t("De:", "From:")}</strong> {req.origin?.address}
                         </Typography>
                         <Typography
                           variant="caption"
@@ -626,9 +677,9 @@ const B2BDashboardPage = () => {
                           noWrap
                           sx={{ maxWidth: 250, display: "block" }}
                         >
-                          <strong>A:</strong> {req.destination?.address}
+                          <strong>{t("A:", "To:")}</strong> {req.destination?.address}
                           {req.stops && req.stops.length > 0
-                            ? ` (+${req.stops.length} parada)`
+                            ? ` (+${req.stops.length} ${t("parada", "stop")})`
                             : ""}
                         </Typography>
                       </TableCell>
@@ -636,11 +687,11 @@ const B2BDashboardPage = () => {
                         <Chip
                           size="small"
                           label={`${(
-                            req.vehicleCategory || "s/d"
+                            req.vehicleCategory || t("s/d", "N/A")
                           ).toUpperCase()} · ${
                             Number.isFinite(req.passengersCount)
                               ? `${req.passengersCount} pax`
-                              : "pax s/d"
+                              : t("pax s/d", "pax N/A")
                           }`}
                           variant="outlined"
                         />
@@ -652,12 +703,13 @@ const B2BDashboardPage = () => {
                               {req.assignedDriverName}
                             </Typography>
                             <Typography variant="caption" color="textSecondary">
-                              Placa: {req.assignedVehiclePlate || "Asignada"}
+                              {t("Placa:", "Plate:")}{" "}
+                              {req.assignedVehiclePlate || t("Asignada", "Assigned")}
                             </Typography>
                           </Box>
                         ) : (
                           <Typography variant="caption" color="warning.main" fontWeight={600}>
-                            Pendiente de despacho
+                            {t("Pendiente de despacho", "Pending dispatch")}
                           </Typography>
                         )}
                       </TableCell>

@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import {
   Dialog,
   DialogTitle,
@@ -34,6 +34,8 @@ import {
 import {
   getBillingCadences,
 } from "@/services/b2b/companyService";
+import { useLanguage } from "@/contexts/LanguageContext";
+import { formatCadenceLabel } from "@/utils/cadenceUtils";
 
 interface CompanyFormProps {
   open: boolean;
@@ -48,42 +50,11 @@ interface CompanyFormProps {
   countryId?: string;
 }
 
-const validationSchema = yup.object({
-  tradeName: yup.string().required("El nombre comercial es obligatorio"),
-  legalName: yup.string().required("La razón social es obligatoria"),
-  nit: yup
-    .string()
-    .matches(
-      /^\d{4}-\d{6}-\d{3}-\d{1}$/,
-      "Formato de NIT inválido (ej: 0614-010190-101-1)"
-    )
-    .required("El NIT es obligatorio"),
-  nrc: yup
-    .string()
-    .matches(/^\d{1,8}-\d{1}$/, "Formato de NRC inválido (ej: 123456-7)")
-    .required("El NRC es obligatorio"),
-  contactName: yup.string().required("El contacto autorizado es obligatorio"),
-  phone: yup.string().required("El teléfono es obligatorio"),
-  whatsapp: yup.string().required("El WhatsApp es obligatorio"),
-  email: yup
-    .string()
-    .email("Ingresa un correo electrónico válido")
-    .required("El correo es obligatorio"),
-  address: yup.string().required("La dirección es obligatoria"),
-  paymentCondition: yup
-    .string()
-    .oneOf(["cash", "transfer", "card", "credit_15", "credit_30", "credit15", "credit30"])
-    .required("Selecciona la condición de pago"),
-  billingPeriod: yup
-    .string()
-    .oneOf(
-      ["daily", "weekly", "semi-monthly", "monthly"],
-      "El período catorcenal ('biweekly') está retirado. Selecciona Diario, Semanal, Quincenal (15 y último día) o Mensual."
-    )
-    .required("Selecciona la cadencia de facturación"),
-  // La pertenencia la decide el maestro: acá sólo se exige que haya uno.
-  status: yup.string().required("Selecciona el estado de la cuenta"),
-});
+const COMPANY_STATUS_LABELS_EN: Record<string, string> = {
+  active: "Active",
+  suspended: "Suspended",
+  inactive: "Inactive",
+};
 
 export const CompanyForm: React.FC<CompanyFormProps> = ({
   open,
@@ -92,11 +63,76 @@ export const CompanyForm: React.FC<CompanyFormProps> = ({
   initialData,
   countryId,
 }) => {
+  const { isEn, t } = useLanguage();
   const isEditing = Boolean(initialData);
   // El país NO es una constante del formulario: al editar es el de la empresa
   // (el que resolvió la pantalla) y al crear, el que declara el operador. Un
-  // `sv` fijo acá guardaba una empresa de otro país en `countries/sv`.
+  // país fijo acá guardaba una empresa de otro país en una ruta incorrecta.
   const formCountryId = (initialData?.countryId || countryId || "").toLowerCase();
+
+  const validationSchema = useMemo(
+    () =>
+      yup.object({
+        tradeName: yup
+          .string()
+          .required(t("El nombre comercial es obligatorio", "Trade name is required")),
+        legalName: yup
+          .string()
+          .required(t("La razón social es obligatoria", "Legal name is required")),
+        nit: yup
+          .string()
+          .matches(
+            /^\d{4}-\d{6}-\d{3}-\d{1}$/,
+            t(
+              "Formato de NIT inválido (ej: 0614-010190-101-1)",
+              "Invalid NIT format (e.g. 0614-010190-101-1)"
+            )
+          )
+          .required(t("El NIT es obligatorio", "NIT is required")),
+        nrc: yup
+          .string()
+          .matches(
+            /^\d{1,8}-\d{1}$/,
+            t("Formato de NRC inválido (ej: 123456-7)", "Invalid NRC format (e.g. 123456-7)")
+          )
+          .required(t("El NRC es obligatorio", "NRC is required")),
+        contactName: yup
+          .string()
+          .required(
+            t("El contacto autorizado es obligatorio", "Authorized contact is required")
+          ),
+        phone: yup.string().required(t("El teléfono es obligatorio", "Phone is required")),
+        whatsapp: yup
+          .string()
+          .required(t("El WhatsApp es obligatorio", "WhatsApp is required")),
+        email: yup
+          .string()
+          .email(t("Ingresa un correo electrónico válido", "Enter a valid email address"))
+          .required(t("El correo es obligatorio", "Email is required")),
+        address: yup
+          .string()
+          .required(t("La dirección es obligatoria", "Address is required")),
+        paymentCondition: yup
+          .string()
+          .oneOf(["cash", "transfer", "card", "credit_15", "credit_30", "credit15", "credit30"])
+          .required(t("Selecciona la condición de pago", "Select payment terms")),
+        billingPeriod: yup
+          .string()
+          .oneOf(
+            ["daily", "weekly", "semi-monthly", "monthly"],
+            t(
+              "El período catorcenal ('biweekly') está retirado. Selecciona Diario, Semanal, Quincenal (15 y último día) o Mensual.",
+              "The biweekly period ('biweekly') is retired. Select Daily, Weekly, Semi-monthly (15th and last day) or Monthly."
+            )
+          )
+          .required(t("Selecciona la cadencia de facturación", "Select billing cadence")),
+        // La pertenencia la decide el maestro: acá sólo se exige que haya uno.
+        status: yup
+          .string()
+          .required(t("Selecciona el estado de la cuenta", "Select account status")),
+      }),
+    [t]
+  );
   const [cadences, setCadences] = useState<BillingCadenceDocument[]>([]);
   // El vocabulario del estado sale del maestro `companyStatuses` (CF-97). Antes
   // estaba escrito acá y ofrecía `inactive`, que el backend descartaba callado.
@@ -206,7 +242,9 @@ export const CompanyForm: React.FC<CompanyFormProps> = ({
     <Dialog open={open} onClose={onClose} maxWidth="md" fullWidth>
       <DialogTitle>
         <Typography variant="h5" fontWeight={600}>
-          {isEditing ? "Editar Empresa B2B" : "Nueva Empresa B2B"}
+          {isEditing
+            ? t("Editar Empresa B2B", "Edit B2B Company")
+            : t("Nueva Empresa B2B", "New B2B Company")}
         </Typography>
       </DialogTitle>
       <form onSubmit={formik.handleSubmit}>
@@ -215,15 +253,17 @@ export const CompanyForm: React.FC<CompanyFormProps> = ({
             {/* Información General */}
             <Grid size={{ xs: 12 }}>
               <Typography variant="subtitle2" color="primary" fontWeight={600}>
-                Identificación Corporativa
+                {t("Identificación Corporativa", "Corporate Identification")}
               </Typography>
             </Grid>
             <Grid size={{ xs: 12, sm: 6 }}>
-              <Typography variant="caption">Nombre Comercial *</Typography>
+              <Typography variant="caption">
+                {t("Nombre Comercial *", "Trade Name *")}
+              </Typography>
               <CustomTextField
                 fullWidth
                 name="tradeName"
-                placeholder="Ej. Distribuidora Central"
+                placeholder={t("Ej. Distribuidora Central", "E.g. Central Distribution")}
                 value={formik.values.tradeName}
                 onChange={formik.handleChange}
                 error={formik.touched.tradeName && Boolean(formik.errors.tradeName)}
@@ -231,11 +271,16 @@ export const CompanyForm: React.FC<CompanyFormProps> = ({
               />
             </Grid>
             <Grid size={{ xs: 12, sm: 6 }}>
-              <Typography variant="caption">Razón Social *</Typography>
+              <Typography variant="caption">
+                {t("Razón Social *", "Legal Name *")}
+              </Typography>
               <CustomTextField
                 fullWidth
                 name="legalName"
-                placeholder="Ej. Distribuidora Central S.A. de C.V."
+                placeholder={t(
+                  "Ej. Distribuidora Central S.A. de C.V.",
+                  "E.g. Central Distribution Inc."
+                )}
                 value={formik.values.legalName}
                 onChange={formik.handleChange}
                 error={formik.touched.legalName && Boolean(formik.errors.legalName)}
@@ -243,7 +288,9 @@ export const CompanyForm: React.FC<CompanyFormProps> = ({
               />
             </Grid>
             <Grid size={{ xs: 12, sm: 6 }}>
-              <Typography variant="caption">NIT (El Salvador) *</Typography>
+              <Typography variant="caption">
+                {t("NIT (El Salvador) *", "NIT (El Salvador) *")}
+              </Typography>
               <CustomTextField
                 fullWidth
                 name="nit"
@@ -255,7 +302,9 @@ export const CompanyForm: React.FC<CompanyFormProps> = ({
               />
             </Grid>
             <Grid size={{ xs: 12, sm: 6 }}>
-              <Typography variant="caption">NRC (Registro Contribuyente) *</Typography>
+              <Typography variant="caption">
+                {t("NRC (Registro Contribuyente) *", "NRC (Taxpayer Registry) *")}
+              </Typography>
               <CustomTextField
                 fullWidth
                 name="nrc"
@@ -270,15 +319,17 @@ export const CompanyForm: React.FC<CompanyFormProps> = ({
             {/* Contacto */}
             <Grid size={{ xs: 12 }} sx={{ mt: 1 }}>
               <Typography variant="subtitle2" color="primary" fontWeight={600}>
-                Contacto Autorizado
+                {t("Contacto Autorizado", "Authorized Contact")}
               </Typography>
             </Grid>
             <Grid size={{ xs: 12, sm: 6 }}>
-              <Typography variant="caption">Nombre del Contacto *</Typography>
+              <Typography variant="caption">
+                {t("Nombre del Contacto *", "Contact Name *")}
+              </Typography>
               <CustomTextField
                 fullWidth
                 name="contactName"
-                placeholder="Ej. Juan Pérez"
+                placeholder={t("Ej. Juan Pérez", "E.g. John Doe")}
                 value={formik.values.contactName}
                 onChange={formik.handleChange}
                 error={formik.touched.contactName && Boolean(formik.errors.contactName)}
@@ -286,11 +337,13 @@ export const CompanyForm: React.FC<CompanyFormProps> = ({
               />
             </Grid>
             <Grid size={{ xs: 12, sm: 6 }}>
-              <Typography variant="caption">Correo Electrónico *</Typography>
+              <Typography variant="caption">
+                {t("Correo Electrónico *", "Email Address *")}
+              </Typography>
               <CustomTextField
                 fullWidth
                 name="email"
-                placeholder="corporativo@empresa.com"
+                placeholder={t("corporativo@empresa.com", "corporate@company.com")}
                 value={formik.values.email}
                 onChange={formik.handleChange}
                 error={formik.touched.email && Boolean(formik.errors.email)}
@@ -298,7 +351,7 @@ export const CompanyForm: React.FC<CompanyFormProps> = ({
               />
             </Grid>
             <Grid size={{ xs: 12, sm: 6 }}>
-              <Typography variant="caption">Teléfono *</Typography>
+              <Typography variant="caption">{t("Teléfono *", "Phone *")}</Typography>
               <CustomTextField
                 fullWidth
                 name="phone"
@@ -310,7 +363,9 @@ export const CompanyForm: React.FC<CompanyFormProps> = ({
               />
             </Grid>
             <Grid size={{ xs: 12, sm: 6 }}>
-              <Typography variant="caption">WhatsApp Operativo *</Typography>
+              <Typography variant="caption">
+                {t("WhatsApp Operativo *", "Operational WhatsApp *")}
+              </Typography>
               <CustomTextField
                 fullWidth
                 name="whatsapp"
@@ -322,13 +377,18 @@ export const CompanyForm: React.FC<CompanyFormProps> = ({
               />
             </Grid>
             <Grid size={{ xs: 12 }}>
-              <Typography variant="caption">Dirección Fiscal / Operativa *</Typography>
+              <Typography variant="caption">
+                {t("Dirección Fiscal / Operativa *", "Tax / Operational Address *")}
+              </Typography>
               <CustomTextField
                 fullWidth
                 multiline
                 rows={2}
                 name="address"
-                placeholder="Colonia Escalón, Calle El Mirador, San Salvador"
+                placeholder={t(
+                  "Colonia Escalón, Calle El Mirador, San Salvador",
+                  "Colonia Escalón, Calle El Mirador, San Salvador"
+                )}
                 value={formik.values.address}
                 onChange={formik.handleChange}
                 error={formik.touched.address && Boolean(formik.errors.address)}
@@ -339,11 +399,13 @@ export const CompanyForm: React.FC<CompanyFormProps> = ({
             {/* Condiciones Comerciales */}
             <Grid size={{ xs: 12 }} sx={{ mt: 1 }}>
               <Typography variant="subtitle2" color="primary" fontWeight={600}>
-                Condiciones Comerciales y Fiscales
+                {t("Condiciones Comerciales y Fiscales", "Commercial & Tax Terms")}
               </Typography>
             </Grid>
             <Grid size={{ xs: 12, sm: 4 }}>
-              <Typography variant="caption">Condición de Pago *</Typography>
+              <Typography variant="caption">
+                {t("Condición de Pago *", "Payment Terms *")}
+              </Typography>
               <CustomTextField
                 select
                 fullWidth
@@ -351,16 +413,25 @@ export const CompanyForm: React.FC<CompanyFormProps> = ({
                 value={formik.values.paymentCondition}
                 onChange={formik.handleChange}
               >
-                <MenuItem value="cash">Efectivo contra entrega</MenuItem>
-                <MenuItem value="transfer">Transferencia Bancaria</MenuItem>
-                <MenuItem value="card">Tarjeta de Crédito / Débito</MenuItem>
-                <MenuItem value="credit_15">Crédito 15 Días</MenuItem>
-                <MenuItem value="credit_30">Crédito 30 Días</MenuItem>
+                <MenuItem value="cash">
+                  {t("Efectivo contra entrega", "Cash on delivery")}
+                </MenuItem>
+                <MenuItem value="transfer">
+                  {t("Transferencia Bancaria", "Bank Transfer")}
+                </MenuItem>
+                <MenuItem value="card">
+                  {t("Tarjeta de Crédito / Débito", "Credit / Debit Card")}
+                </MenuItem>
+                <MenuItem value="credit_15">{t("Crédito 15 Días", "Net 15 Days")}</MenuItem>
+                <MenuItem value="credit_30">{t("Crédito 30 Días", "Net 30 Days")}</MenuItem>
               </CustomTextField>
             </Grid>
             <Grid size={{ xs: 12, sm: 4 }}>
               <Typography variant="caption">
-                Cadencia de Corte / Facturación (`billingPeriod`) *
+                {t(
+                  "Cadencia de Corte / Facturación (`billingPeriod`) *",
+                  "Billing Cutoff / Cadence (`billingPeriod`) *"
+                )}
               </Typography>
               <CustomTextField
                 select
@@ -375,7 +446,10 @@ export const CompanyForm: React.FC<CompanyFormProps> = ({
                 helperText={
                   (formik.touched.billingPeriod && formik.errors.billingPeriod) ||
                   (isEditing
-                    ? "Centros sin cadencia propia programan el cambio al cierre de su ventana actual (D10)."
+                    ? t(
+                        "Centros sin cadencia propia programan el cambio al cierre de su ventana actual (D10).",
+                        "Cost centers without their own cadence schedule the change for the end of their current window (D10)."
+                      )
                     : undefined)
                 }
               >
@@ -385,13 +459,15 @@ export const CompanyForm: React.FC<CompanyFormProps> = ({
                     value={cadence.id}
                     disabled={!cadence.active || !cadence.selectable}
                   >
-                    {cadence.label}
+                    {isEn ? formatCadenceLabel(cadence.id, true) : cadence.label}
                   </MenuItem>
                 ))}
               </CustomTextField>
             </Grid>
             <Grid size={{ xs: 12, sm: 4 }}>
-              <Typography variant="caption">Estado de la Cuenta *</Typography>
+              <Typography variant="caption">
+                {t("Estado de la Cuenta *", "Account Status *")}
+              </Typography>
               <CustomTextField
                 select
                 fullWidth
@@ -401,12 +477,14 @@ export const CompanyForm: React.FC<CompanyFormProps> = ({
               >
                 {statuses.length === 0 ? (
                   <MenuItem value="" disabled>
-                    Cargando estados…
+                    {t("Cargando estados…", "Loading statuses…")}
                   </MenuItem>
                 ) : (
                   statuses.map((option) => (
                     <MenuItem key={option.status} value={option.status}>
-                      {option.label}
+                      {isEn
+                        ? COMPANY_STATUS_LABELS_EN[option.status] || option.label
+                        : option.label}
                     </MenuItem>
                   ))
                 )}
@@ -415,23 +493,27 @@ export const CompanyForm: React.FC<CompanyFormProps> = ({
             {!isEditing && (
               <Grid size={{ xs: 12 }}>
                 <Alert severity="info">
-                  La empresa se crea con la tarifa del país en todas las categorías.
-                  Las tarifas negociadas se cargan editándola, con el catálogo completo.
+                  {t(
+                    "La empresa se crea con la tarifa del país en todas las categorías. Las tarifas negociadas se cargan editándola, con el catálogo completo.",
+                    "The company is created with the country default rate across all categories. Negotiated rates can be set when editing, using the full catalog."
+                  )}
                 </Alert>
               </Grid>
             )}
             {isEditing && (
               <Grid size={{ xs: 12 }}>
                 <Typography variant="subtitle2" color="primary" fontWeight={600}>
-                  Tarifas por Categoría (USD / km)
+                  {t("Tarifas por Categoría (USD / km)", "Rates by Category (USD / km)")}
                 </Typography>
                 <Typography variant="caption" color="textSecondary" display="block" mb={1}>
-                  Vacío = tarifa del país. El catálogo se arma solo: una categoría
-                  habilitada para B2B aparece acá con su tarifa editable.
+                  {t(
+                    "Vacío = tarifa del país. El catálogo se arma solo: una categoría habilitada para B2B aparece acá con su tarifa editable.",
+                    "Blank = country rate. The catalog updates automatically: any B2B-enabled category appears here with its editable rate."
+                  )}
                 </Typography>
                 {rateRows.length === 0 ? (
                   <Typography variant="body2" color="textSecondary">
-                    Cargando categorías…
+                    {t("Cargando categorías…", "Loading categories…")}
                   </Typography>
                 ) : (
                   <Grid container spacing={2}>
@@ -452,7 +534,12 @@ export const CompanyForm: React.FC<CompanyFormProps> = ({
                           }
                           helperText={
                             row.hasNegotiatedRate
-                              ? "Tarifa negociada de esta empresa"
+                              ? t(
+                                  "Tarifa negociada de esta empresa",
+                                  "Negotiated rate for this company"
+                                )
+                              : isEn
+                              ? `Country rate applies: $${row.fareRate.toFixed(2)}`
                               : `Rige la del país: $${row.fareRate.toFixed(2)}`
                           }
                         />
@@ -465,14 +552,20 @@ export const CompanyForm: React.FC<CompanyFormProps> = ({
             {!isEditing ? (
               <Grid size={{ xs: 12, sm: 6 }}>
                 <Typography variant="caption">
-                  Límite del Centro de Costo ($ USD) — Vacío = SIN LÍMITE
+                  {t(
+                    "Límite del Centro de Costo ($ USD) — Vacío = SIN LÍMITE",
+                    "Cost Center Limit ($ USD) — Blank = UNLIMITED"
+                  )}
                 </Typography>
                 <CustomTextField
                   fullWidth
                   type="number"
                   inputProps={{ step: "10", min: "1" }}
                   name="creditLimit"
-                  placeholder="Vacío = SIN LÍMITE (ej. 1200)"
+                  placeholder={t(
+                    "Vacío = SIN LÍMITE (ej. 1200)",
+                    "Blank = UNLIMITED (e.g. 1200)"
+                  )}
                   value={
                     formik.values.creditLimit === null ||
                     formik.values.creditLimit === undefined
@@ -486,14 +579,27 @@ export const CompanyForm: React.FC<CompanyFormProps> = ({
                       val.trim() === "" ? null : Number(val)
                     );
                   }}
-                  helperText="Define el límite inicial del centro de costo de la empresa"
+                  helperText={t(
+                    "Define el límite inicial del centro de costo de la empresa",
+                    "Sets the initial limit for the company's cost center"
+                  )}
                 />
               </Grid>
             ) : (
               <Grid size={{ xs: 12, sm: 6 }}>
                 <Alert severity="info" sx={{ py: 0.75, mt: 1 }}>
                   <Typography variant="caption">
-                    El límite presupuestario (`budgetLimit`) se modifica directamente desde la sección de <strong>Centros de Costo</strong> de la empresa.
+                    {isEn ? (
+                      <>
+                        The budget limit (`budgetLimit`) is edited directly from the company&apos;s{" "}
+                        <strong>Cost Centers</strong> section.
+                      </>
+                    ) : (
+                      <>
+                        El límite presupuestario (`budgetLimit`) se modifica directamente desde la sección de{" "}
+                        <strong>Centros de Costo</strong> de la empresa.
+                      </>
+                    )}
                   </Typography>
                 </Alert>
               </Grid>
@@ -502,7 +608,9 @@ export const CompanyForm: React.FC<CompanyFormProps> = ({
               <Grid size={{ xs: 12 }}>
                 <Alert severity="info" sx={{ py: 0.5 }}>
                   <Typography variant="caption">
-                    <strong>Nota fiscal (`billingCadences`):</strong>{" "}
+                    <strong>
+                      {t("Nota fiscal (`billingCadences`):", "Billing note (`billingCadences`):")}
+                    </strong>{" "}
                     {retiredBiweekly.constraint}
                   </Typography>
                 </Alert>
@@ -518,7 +626,10 @@ export const CompanyForm: React.FC<CompanyFormProps> = ({
                     }
                   />
                 }
-                label="Requiere Factura Consumidor Final"
+                label={t(
+                  "Requiere Factura Consumidor Final",
+                  "Requires Consumer Invoice"
+                )}
               />
             </Grid>
             <Grid size={{ xs: 12, sm: 6 }}>
@@ -531,7 +642,10 @@ export const CompanyForm: React.FC<CompanyFormProps> = ({
                     }
                   />
                 }
-                label="Requiere Comprobante de Crédito Fiscal (CCF)"
+                label={t(
+                  "Requiere Comprobante de Crédito Fiscal (CCF)",
+                  "Requires Tax Credit Receipt (CCF)"
+                )}
               />
             </Grid>
 
@@ -541,7 +655,12 @@ export const CompanyForm: React.FC<CompanyFormProps> = ({
                 editar era un campo que no guardaba nada. */}
             {!isEditing && (
             <Grid size={{ xs: 12, sm: 6 }}>
-              <Typography variant="caption">Anticipación Mínima de Reserva (minutos) *</Typography>
+              <Typography variant="caption">
+                {t(
+                  "Anticipación Mínima de Reserva (minutos) *",
+                  "Minimum Booking Lead Time (minutes) *"
+                )}
+              </Typography>
               <CustomTextField
                 fullWidth
                 type="number"
@@ -555,21 +674,32 @@ export const CompanyForm: React.FC<CompanyFormProps> = ({
                 helperText={
                   (formik.touched.minimumBookingLeadMinutes &&
                     formik.errors.minimumBookingLeadMinutes) ||
-                  "Mínimo 180 min (3 horas) requerido por backend para reservas B2B"
+                  t(
+                    "Mínimo 180 min (3 horas) requerido por backend para reservas B2B",
+                    "Minimum 180 min (3 hours) required by backend for B2B bookings"
+                  )
                 }
               />
             </Grid>
             )}
             <Grid size={{ xs: 12, sm: 6 }}>
-              <Typography variant="caption">País de Operación Fiscal (G14)</Typography>
+              <Typography variant="caption">
+                {t("País de Operación Fiscal (G14)", "Fiscal Operating Country (G14)")}
+              </Typography>
               <CustomTextField
                 fullWidth
                 disabled
                 value={formCountryId ? formCountryId.toUpperCase() : ""}
                 helperText={
                   formCountryId
-                    ? "País de la empresa: lecturas y escrituras van a la ruta de ese país"
-                    : "Sin país declarado: la cuenta no declara países donde operar"
+                    ? t(
+                        "País de la empresa: lecturas y escrituras van a la ruta de ese país",
+                        "Company country: reads and writes target this country's path"
+                      )
+                    : t(
+                        "Sin país declarado: la cuenta no declara países donde operar",
+                        "No country declared: account has no operating countries"
+                      )
                 }
               />
             </Grid>
@@ -578,12 +708,29 @@ export const CompanyForm: React.FC<CompanyFormProps> = ({
             <Grid size={{ xs: 12 }} sx={{ mt: 1 }}>
               <Alert severity="info" sx={{ py: 1 }}>
                 <Typography variant="body2" fontWeight={600}>
-                  Activación de Cuenta sin Contraseña Temporal (D-22 / CF-43)
+                  {t(
+                    "Activación de Cuenta sin Contraseña Temporal (D-22 / CF-43)",
+                    "Account Activation Without Temporary Password (D-22 / CF-43)"
+                  )}
                 </Typography>
                 <Typography variant="caption" color="text.secondary">
-                  El usuario administrador de la empresa (<strong>{formik.values.email || "correo corporativo"}</strong>)
-                  recibirá automáticamente un correo oficial con su enlace de activación seguro de un solo uso para
-                  establecer su contraseña definitiva en <code>/establecer-clave</code>.
+                  {isEn ? (
+                    <>
+                      The company administrator (
+                      <strong>{formik.values.email || "corporate email"}</strong>) will
+                      automatically receive an official email with their secure single-use
+                      activation link to set their permanent password at{" "}
+                      <code>/establecer-clave</code>.
+                    </>
+                  ) : (
+                    <>
+                      El usuario administrador de la empresa (
+                      <strong>{formik.values.email || "correo corporativo"}</strong>) recibirá
+                      automáticamente un correo oficial con su enlace de activación seguro de un
+                      solo uso para establecer su contraseña definitiva en{" "}
+                      <code>/establecer-clave</code>.
+                    </>
+                  )}
                 </Typography>
               </Alert>
             </Grid>
@@ -591,7 +738,7 @@ export const CompanyForm: React.FC<CompanyFormProps> = ({
         </DialogContent>
         <DialogActions sx={{ px: 3, py: 2 }}>
           <Button onClick={onClose} color="inherit">
-            Cancelar
+            {t("Cancelar", "Cancel")}
           </Button>
           <Button
             type="submit"
@@ -599,7 +746,9 @@ export const CompanyForm: React.FC<CompanyFormProps> = ({
             color="primary"
             disabled={formik.isSubmitting}
           >
-            {isEditing ? "Guardar Cambios" : "Crear Empresa"}
+            {isEditing
+              ? t("Guardar Cambios", "Save Changes")
+              : t("Crear Empresa", "Create Company")}
           </Button>
         </DialogActions>
       </form>

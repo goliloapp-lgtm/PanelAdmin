@@ -16,6 +16,7 @@ import {
   IconClockHour4,
 } from "@tabler/icons-react";
 import { B2BCompany } from "@/types/b2b";
+import { useLanguage } from "@/contexts/LanguageContext";
 
 interface CompanyBalanceCardProps {
   company: B2BCompany;
@@ -24,6 +25,7 @@ interface CompanyBalanceCardProps {
 export const CompanyBalanceCard: React.FC<CompanyBalanceCardProps> = ({
   company,
 }) => {
+  const { t } = useLanguage();
   const isOverdue = company.balance > 0 && company.status === "suspended";
 
   return (
@@ -32,7 +34,7 @@ export const CompanyBalanceCard: React.FC<CompanyBalanceCardProps> = ({
         <Stack direction="row" alignItems="center" spacing={1} sx={{ mb: 2 }}>
           <IconWallet size={22} color="#1976D2" />
           <Typography variant="h6" fontWeight={600}>
-            Estado de Cuenta y Saldo
+            {t("Estado de Cuenta y Saldo", "Account Statement & Balance")}
           </Typography>
         </Stack>
 
@@ -45,7 +47,7 @@ export const CompanyBalanceCard: React.FC<CompanyBalanceCardProps> = ({
           }}
         >
           <Typography variant="body2" color="text.secondary">
-            Saldo Pendiente por Cobrar
+            {t("Saldo Pendiente por Cobrar", "Outstanding Receivable Balance")}
           </Typography>
           <Typography
             variant="h3"
@@ -56,13 +58,18 @@ export const CompanyBalanceCard: React.FC<CompanyBalanceCardProps> = ({
             ${(company.balance || 0).toFixed(2)} USD
           </Typography>
           <Typography variant="caption" color="text.secondary">
-            Condición acordada:{" "}
+            {t("Condición acordada:", "Agreed payment terms:")}{" "}
             <strong>
-              {company.paymentCondition === "cash" && "Efectivo"}
-              {company.paymentCondition === "transfer" && "Transferencia Bancaria"}
-              {company.paymentCondition === "card" && "Tarjeta de Crédito"}
-              {company.paymentCondition === "credit_15" && "Crédito a 15 días"}
-              {company.paymentCondition === "credit_30" && "Crédito a 30 días"}
+              {company.paymentCondition === "cash" && t("Efectivo", "Cash")}
+              {company.paymentCondition === "transfer" &&
+                t("Transferencia Bancaria", "Bank Transfer")}
+              {company.paymentCondition === "card" && t("Tarjeta de Crédito", "Credit Card")}
+              {(company.paymentCondition === "credit_15" ||
+                company.paymentCondition === "credit15") &&
+                t("Crédito a 15 días", "Net 15 days")}
+              {(company.paymentCondition === "credit_30" ||
+                company.paymentCondition === "credit30") &&
+                t("Crédito a 30 días", "Net 30 days")}
             </strong>
           </Typography>
         </Box>
@@ -72,22 +79,22 @@ export const CompanyBalanceCard: React.FC<CompanyBalanceCardProps> = ({
         <Stack spacing={1.5}>
           <Stack direction="row" justifyContent="space-between" alignItems="center">
             <Typography variant="body2" color="text.secondary">
-              Facturación Requerida:
+              {t("Facturación Requerida:", "Required Billing:")}
             </Typography>
             <Stack direction="row" spacing={0.5}>
               {company.requiresInvoice && (
-                <Chip label="Factura" size="small" variant="outlined" />
+                <Chip label={t("Factura", "Invoice")} size="small" variant="outlined" />
               )}
               {company.requiresCCF && (
                 <Chip
-                  label="Crédito Fiscal (CCF)"
+                  label={t("Crédito Fiscal (CCF)", "Tax Credit (CCF)")}
                   size="small"
                   color="info"
                   variant="outlined"
                 />
               )}
               {!company.requiresInvoice && !company.requiresCCF && (
-                <Chip label="Ninguna" size="small" variant="outlined" />
+                <Chip label={t("Ninguna", "None")} size="small" variant="outlined" />
               )}
             </Stack>
           </Stack>

@@ -6,9 +6,11 @@ import ListEmployees from './_components/ListEmployees';
 import AuthGuard from '../components/AuthGuard';
 import { useAdmin } from '@/hooks/useAdmin';
 import { CircularProgress, Box, Typography } from '@mui/material';
+import { useLanguage } from '@/contexts/LanguageContext';
 
 const EmployeesPage = () => {
   const { roleName, isLoading } = useAdmin();
+  const { t } = useLanguage();
 
   if (isLoading) {
     return (
@@ -24,16 +26,22 @@ const EmployeesPage = () => {
 
   return (
     <AuthGuard>
-      <PageContainer title="Empleados" description="Administración de roles de empleados">
+      <PageContainer
+        title={t("Empleados", "Employees")}
+        description={t("Administración de roles de empleados", "Employee role management")}
+      >
         {isAdmin ? (
           <ListEmployees />
         ) : (
           <Box sx={{ p: 4, textAlign: 'center' }}>
             <Typography variant="h5" color="error" gutterBottom>
-              Acceso Denegado
+              {t("Acceso Denegado", "Access Denied")}
             </Typography>
             <Typography variant="body1" color="textSecondary">
-              Esta sección es exclusiva para administradores del sistema.
+              {t(
+                "Esta sección es exclusiva para administradores del sistema.",
+                "This section is restricted to system administrators."
+              )}
             </Typography>
           </Box>
         )}

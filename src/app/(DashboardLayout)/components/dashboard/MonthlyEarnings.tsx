@@ -1,3 +1,5 @@
+'use client';
+
 import React from "react";
 import dynamic from "next/dynamic";
 const Chart = dynamic(() => import("react-apexcharts"), { ssr: false });
@@ -5,6 +7,7 @@ import { useTheme } from '@mui/material/styles';
 import { Stack, Typography, Avatar, Fab } from '@mui/material';
 import { IconArrowDownRight, IconArrowUpLeft, IconCurrencyDollar } from '@tabler/icons-react';
 import DashboardCard from '@/app/(DashboardLayout)/components/shared/DashboardCard';
+import { useLanguage } from '@/contexts/LanguageContext';
 
 interface MonthlyEarningsProps {
   gananciasMes: number;
@@ -13,6 +16,7 @@ interface MonthlyEarningsProps {
 }
 
 const MonthlyEarnings: React.FC<MonthlyEarningsProps> = ({ gananciasMes, cambioGananciasMes, chartData }) => {
+  const { isEn, t } = useLanguage();
   // chart color
   const theme = useTheme();
   const secondary = theme.palette.secondary.main;
@@ -21,6 +25,7 @@ const MonthlyEarnings: React.FC<MonthlyEarningsProps> = ({ gananciasMes, cambioG
   const successlight = theme.palette.success.light;
 
   const isPositive = cambioGananciasMes >= 0;
+  const locale = isEn ? 'en-US' : 'es-SV';
 
   // chart
   const optionscolumnchart: any = {
@@ -51,11 +56,15 @@ const MonthlyEarnings: React.FC<MonthlyEarningsProps> = ({ gananciasMes, cambioG
     },
     tooltip: {
       theme: theme.palette.mode === 'dark' ? 'dark' : 'light',
+      y: {
+        formatter: (val: number) =>
+          val !== undefined && val !== null ? `$${val.toLocaleString(locale)}` : '',
+      },
     },
   };
   const seriescolumnchart: any = [
     {
-      name: 'Comisiones ($)',
+      name: t('Comisiones ($)', 'Commissions ($)'),
       color: secondary,
       data: chartData,
     },
@@ -63,7 +72,7 @@ const MonthlyEarnings: React.FC<MonthlyEarningsProps> = ({ gananciasMes, cambioG
 
   return (
     <DashboardCard
-      title="Ganancias del Mes (Comisión)"
+      title={t("Ganancias del Mes (Comisión)", "Monthly Earnings (Commission)")}
       action={
         <Fab color="secondary" size="medium" sx={{color: '#ffffff'}}>
           <IconCurrencyDollar width={24} />
@@ -75,7 +84,7 @@ const MonthlyEarnings: React.FC<MonthlyEarningsProps> = ({ gananciasMes, cambioG
     >
       <>
         <Typography variant="h3" fontWeight="700" mt="-20px">
-          ${gananciasMes.toLocaleString()}
+          ${gananciasMes.toLocaleString(locale)}
         </Typography>
         <Stack direction="row" spacing={1} my={1} alignItems="center">
           <Avatar sx={{ bgcolor: isPositive ? successlight : errorlight, width: 27, height: 27 }}>
@@ -89,7 +98,7 @@ const MonthlyEarnings: React.FC<MonthlyEarningsProps> = ({ gananciasMes, cambioG
             {isPositive ? `+${cambioGananciasMes}%` : `${cambioGananciasMes}%`}
           </Typography>
           <Typography variant="subtitle2" color="textSecondary">
-            Mes anterior
+            {t("Mes anterior", "Last month")}
           </Typography>
         </Stack>
       </>

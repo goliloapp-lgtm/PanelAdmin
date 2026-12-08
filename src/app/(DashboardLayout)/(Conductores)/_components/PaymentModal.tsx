@@ -26,6 +26,7 @@ import { firebaseApp } from '@/utils/firebase';
 import toast from 'react-hot-toast';
 import { Driver } from './Riders';
 import { IconCreditCard, IconCash, IconX, IconCheck } from '@tabler/icons-react';
+import { useLanguage } from '@/contexts/LanguageContext';
 
 interface PaymentModalProps {
   open: boolean;
@@ -50,6 +51,7 @@ export interface TripHistory {
 }
 
 const PaymentModal: React.FC<PaymentModalProps> = ({ open, onClose, driver, onUpdate }) => {
+  const { isEn, t } = useLanguage();
   const [trips, setTrips] = useState<TripHistory[]>([]);
   const [loading, setLoading] = useState(false);
   const [processing, setProcessing] = useState(false);
@@ -86,7 +88,7 @@ const PaymentModal: React.FC<PaymentModalProps> = ({ open, onClose, driver, onUp
           paid: !!data.paid,
           toDebit: !!data.toDebit,
           createdAt: data.createdAt,
-          passengerName: data.passengerName || 'Pasajero',
+          passengerName: data.passengerName || '',
           originAddress: data.originAddress || data.origin?.address || 'N/A',
           destinationAddress: data.destinationAddress || data.destination?.address || data.address || 'N/A',
         });
@@ -121,7 +123,7 @@ const PaymentModal: React.FC<PaymentModalProps> = ({ open, onClose, driver, onUp
       setSelectedTripIds(initialSelection);
     } catch (error) {
       console.error('Error fetching driver trips:', error);
-      toast.error('Error al cargar el historial de viajes');
+      toast.error(t('Error al cargar el historial de viajes', 'Error loading trip history'));
     } finally {
       setLoading(false);
     }
@@ -183,12 +185,17 @@ const PaymentModal: React.FC<PaymentModalProps> = ({ open, onClose, driver, onUp
 
   const handleProcessPayment = async () => {
     if (selectedTrips.length === 0) {
-      toast.error('Por favor selecciona al menos un viaje para pagar');
+      toast.error(t('Por favor selecciona al menos un viaje para pagar', 'Please select at least one trip to pay'));
       return;
     }
 
     if (financialSummary.netPayout <= 0) {
-      toast.error('No se puede realizar un pago si el saldo neto es negativo o cero');
+      toast.error(
+        t(
+          'No se puede realizar un pago si el saldo neto es negativo o cero',
+          'Cannot process a payout when the net balance is zero or negative'
+        )
+      );
       return;
     }
 
@@ -197,7 +204,7 @@ const PaymentModal: React.FC<PaymentModalProps> = ({ open, onClose, driver, onUp
       // 1. Prepare payment details payload to save in local state (simulating sending to Stripe API)
       const paymentPayload = {
         driverId: driver.uid,
-        driverName: driver.driverName || 'Conductor',
+        driverName: driver.driverName || t('Conductor', 'Driver'),
         stripeAccountId: driver.stripeAccountId || 'N/A',
         stripeEmail: driver.stripeEmail || 'N/A',
         payoutMethod: 'stripe_direct',
@@ -229,23 +236,28 @@ const PaymentModal: React.FC<PaymentModalProps> = ({ open, onClose, driver, onUp
       // (payments are marked as paid/debited only when Stripe webhook/response confirms it, which is not yet integrated)
 
       // Payout processed successfully
-      toast.success('Petición de pago enviada a Stripe correctamente (Modo simulación).');
+      toast.success(
+        t(
+          'Petición de pago enviada a Stripe correctamente (Modo simulación).',
+          'Payout request sent to Stripe successfully (Simulation mode).'
+        )
+      );
     } catch (error) {
       console.error('Error simulating payment:', error);
-      toast.error('Error al simular el pago');
+      toast.error(t('Error al simular el pago', 'Error simulating payout'));
     } finally {
       setProcessing(false);
     }
   };
 
   const formatCurrency = (val: number) => {
-    return new Intl.NumberFormat('es-US', { style: 'currency', currency: 'USD' }).format(val);
+    return new Intl.NumberFormat(isEn ? 'en-US' : 'es-US', { style: 'currency', currency: 'USD' }).format(val);
   };
 
   const getTripDateStr = (createdAt: any) => {
-    if (!createdAt) return 'Fecha desconocida';
+    if (!createdAt) return t('Fecha desconocida', 'Unknown date');
     const date = createdAt.toDate ? createdAt.toDate() : new Date(createdAt.seconds * 1000 || createdAt);
-    return date.toLocaleDateString('es-ES', {
+    return date.toLocaleDateString(isEn ? 'en-US' : 'es-ES', {
       day: '2-digit',
       month: '2-digit',
       year: 'numeric',
@@ -259,13 +271,13 @@ const PaymentModal: React.FC<PaymentModalProps> = ({ open, onClose, driver, onUp
       <DialogTitle sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', pb: 1 }}>
         <Box>
           <Typography variant="h5" fontWeight={600}>
-            Liquidación y Pago de Conductor
+            {t('Liquidación y Pago de Conductor', 'Driver Settlement & Payout')}
           </Typography>
           <Typography variant="body2" color="textSecondary">
-            {driver?.driverName || 'Conductor'} — ID: {driver?.uid || 'N/A'} — Tel: {driver?.phoneNumber || 'N/A'}
+            {driver?.driverName || t('Conductor', 'Driver')} — ID: {driver?.uid || 'N/A'} — {t('Tel', 'Phone')}: {driver?.phoneNumber || 'N/A'}
           </Typography>
         </Box>
-        <IconButton onClick={onClose} edge="end" aria-label="close">
+        <IconButton onClick={onClose} edge="end" aria-label={t('cerrar', 'close')}>
           <IconX />
         </IconButton>
       </DialogTitle>
@@ -276,7 +288,7 @@ const PaymentModal: React.FC<PaymentModalProps> = ({ open, onClose, driver, onUp
         {loading ? (
           <Box sx={{ display: 'flex', flexDirection: 'column', alignItems: 'center', py: 8, gap: 2 }}>
             <CircularProgress size={50} />
-            <Typography color="textSecondary">Cargando viajes pendientes...</Typography>
+            <Typography color="textSecondary">{t('Cargando viajes pendientes...', 'Loading pending trips...')}</Typography>
           </Box>
         ) : (
           <Grid container spacing={3}>
@@ -304,20 +316,20 @@ const PaymentModal: React.FC<PaymentModalProps> = ({ open, onClose, driver, onUp
                     </Box>
                     <Box>
                       <Typography variant="subtitle1" fontWeight={600} color="textPrimary">
-                        Cuenta de Stripe Destinataria
+                        {t('Cuenta de Stripe Destinataria', 'Recipient Stripe Account')}
                       </Typography>
                       <Typography variant="body2" color="textSecondary">
-                        ID de cuenta: <strong>{driver?.stripeAccountId || 'No registrada'}</strong> {driver?.stripeEmail ? `(${driver.stripeEmail})` : ''}
+                        {t('ID de cuenta:', 'Account ID:')} <strong>{driver?.stripeAccountId || t('No registrada', 'Not registered')}</strong> {driver?.stripeEmail ? `(${driver.stripeEmail})` : ''}
                       </Typography>
                     </Box>
                   </Box>
                   <Box sx={{ textAlign: { xs: 'left', sm: 'right' }, mt: { xs: 2, sm: 0 } }}>
                     <Typography variant="body2" color="textSecondary">
                       {financialSummary.netPayout > 0 
-                        ? 'Monto a transferir al conductor:' 
+                        ? t('Monto a transferir al conductor:', 'Amount to transfer to driver:')
                         : financialSummary.netPayout < 0 
-                        ? 'Monto que debe el conductor:' 
-                        : 'Monto a transferir:'}
+                        ? t('Monto que debe el conductor:', 'Amount owed by driver:')
+                        : t('Monto a transferir:', 'Amount to transfer:')}
                     </Typography>
                     <Typography 
                       variant="h5" 
@@ -346,7 +358,10 @@ const PaymentModal: React.FC<PaymentModalProps> = ({ open, onClose, driver, onUp
                 }}>
                   <CardContent sx={{ py: 1.5, '&:last-child': { pb: 1.5 } }}>
                     <Typography variant="body2" color="#721c24" fontWeight={600}>
-                      Atención: Este conductor no tiene una cuenta de Stripe afiliada. La opción de procesar pago está deshabilitada.
+                      {t(
+                        'Atención: Este conductor no tiene una cuenta de Stripe afiliada. La opción de procesar pago está deshabilitada.',
+                        'Warning: This driver does not have a linked Stripe account. The payout action is disabled.'
+                      )}
                     </Typography>
                   </CardContent>
                 </Card>
@@ -362,7 +377,10 @@ const PaymentModal: React.FC<PaymentModalProps> = ({ open, onClose, driver, onUp
                 }}>
                   <CardContent sx={{ py: 1.5, '&:last-child': { pb: 1.5 } }}>
                     <Typography variant="body2" color="#856404" fontWeight={600}>
-                      Aviso: El saldo neto es negativo o cero. No se puede realizar un pago a Stripe cuando el saldo no es positivo.
+                      {t(
+                        'Aviso: El saldo neto es negativo o cero. No se puede realizar un pago a Stripe cuando el saldo no es positivo.',
+                        'Notice: The net balance is zero or negative. A Stripe payout cannot be processed unless the balance is positive.'
+                      )}
                     </Typography>
                   </CardContent>
                 </Card>
@@ -377,13 +395,13 @@ const PaymentModal: React.FC<PaymentModalProps> = ({ open, onClose, driver, onUp
                   <Card sx={{ borderLeft: '4px solid #4caf50', borderRadius: '8px', boxShadow: '0 2px 4px rgba(0,0,0,0.05)' }}>
                     <CardContent sx={{ py: 2, '&:last-child': { pb: 2 } }}>
                       <Typography variant="subtitle2" color="textSecondary" gutterBottom>
-                        Total Ganancias Conductor
+                        {t('Total Ganancias Conductor', 'Total Driver Earnings')}
                       </Typography>
                       <Typography variant="h4" fontWeight={700} color="#2e7d32">
                         {formatCurrency(financialSummary.totalDriverEarnings)}
                       </Typography>
                       <Typography variant="caption" color="textSecondary">
-                        Suma de ganancias de viajes seleccionados
+                        {t('Suma de ganancias de viajes seleccionados', 'Sum of earnings from selected trips')}
                       </Typography>
                     </CardContent>
                   </Card>
@@ -394,13 +412,13 @@ const PaymentModal: React.FC<PaymentModalProps> = ({ open, onClose, driver, onUp
                   <Card sx={{ borderLeft: '4px solid #ef5350', borderRadius: '8px', boxShadow: '0 2px 4px rgba(0,0,0,0.05)' }}>
                     <CardContent sx={{ py: 2, '&:last-child': { pb: 2 } }}>
                       <Typography variant="subtitle2" color="textSecondary" gutterBottom>
-                        Descuento por Efectivo (Cash)
+                        {t('Descuento por Efectivo (Cash)', 'Cash Deduction')}
                       </Typography>
                       <Typography variant="h4" fontWeight={700} color="#d32f2f">
                         -{formatCurrency(financialSummary.totalCashDiscount)}
                       </Typography>
                       <Typography variant="caption" color="textSecondary">
-                        Suma del valor original de viajes en efectivo
+                        {t('Suma del valor original de viajes en efectivo', 'Sum of original fare for cash trips')}
                       </Typography>
                     </CardContent>
                   </Card>
@@ -416,13 +434,15 @@ const PaymentModal: React.FC<PaymentModalProps> = ({ open, onClose, driver, onUp
                   }}>
                     <CardContent sx={{ py: 2, '&:last-child': { pb: 2 } }}>
                       <Typography variant="subtitle2" color="textSecondary" gutterBottom fontWeight={600}>
-                        Saldo Neto a Transferir
+                        {t('Saldo Neto a Transferir', 'Net Balance to Transfer')}
                       </Typography>
                       <Typography variant="h4" fontWeight={800} color={financialSummary.netPayout >= 0 ? '#1565c0' : '#c62828'}>
                         {formatCurrency(financialSummary.netPayout)}
                       </Typography>
                       <Typography variant="caption" color="textSecondary">
-                        {financialSummary.netPayout >= 0 ? 'Monto a pagar al conductor' : 'El conductor debe a la empresa'}
+                        {financialSummary.netPayout >= 0
+                          ? t('Monto a pagar al conductor', 'Amount payable to driver')
+                          : t('El conductor debe a la empresa', 'Driver owes the company')}
                       </Typography>
                     </CardContent>
                   </Card>
@@ -433,13 +453,13 @@ const PaymentModal: React.FC<PaymentModalProps> = ({ open, onClose, driver, onUp
                   <Card sx={{ borderLeft: '4px solid #ff9800', borderRadius: '8px', boxShadow: '0 2px 4px rgba(0,0,0,0.05)' }}>
                     <CardContent sx={{ py: 2, '&:last-child': { pb: 2 } }}>
                       <Typography variant="subtitle2" color="textSecondary" gutterBottom>
-                        Comisión Total Lilo
+                        {t('Comisión Total Lilo', 'Total Lilo Commission')}
                       </Typography>
                       <Typography variant="h4" fontWeight={700} color="#ef6c00">
                         {formatCurrency(financialSummary.totalLiloCommission)}
                       </Typography>
                       <Typography variant="caption" color="textSecondary">
-                        Suma de la comisión ganada por Lilo
+                        {t('Suma de la comisión ganada por Lilo', 'Sum of commission earned by Lilo')}
                       </Typography>
                     </CardContent>
                   </Card>
@@ -452,11 +472,11 @@ const PaymentModal: React.FC<PaymentModalProps> = ({ open, onClose, driver, onUp
               <Card sx={{ borderRadius: '8px', boxShadow: '0 2px 4px rgba(0,0,0,0.05)' }}>
                 <Box sx={{ p: 2, display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                   <Typography variant="h6" fontWeight={600}>
-                    Viajes Pendientes de Conciliación ({trips.length})
+                    {t('Viajes Pendientes de Conciliación', 'Trips Pending Settlement')} ({trips.length})
                   </Typography>
                   {selectedTrips.length > 0 && (
                     <Chip 
-                      label={`${selectedTrips.length} seleccionados`} 
+                      label={`${selectedTrips.length} ${t('seleccionados', 'selected')}`} 
                       color="primary" 
                       variant="outlined" 
                       size="small" 
@@ -475,15 +495,15 @@ const PaymentModal: React.FC<PaymentModalProps> = ({ open, onClose, driver, onUp
                             onChange={handleSelectAll}
                           />
                         </TableCell>
-                        <TableCell><Typography variant="subtitle2" fontWeight={600}>Fecha y Hora</Typography></TableCell>
-                        <TableCell><Typography variant="subtitle2" fontWeight={600}>ID Viaje</Typography></TableCell>
-                        <TableCell><Typography variant="subtitle2" fontWeight={600}>Pasajero</Typography></TableCell>
-                        <TableCell><Typography variant="subtitle2" fontWeight={600}>Método de Pago</Typography></TableCell>
-                        <TableCell align="right"><Typography variant="subtitle2" fontWeight={600}>Precio Original</Typography></TableCell>
-                        <TableCell align="right"><Typography variant="subtitle2" fontWeight={600}>Ganancia Conductor</Typography></TableCell>
-                        <TableCell align="right"><Typography variant="subtitle2" fontWeight={600}>Comisión Lilo</Typography></TableCell>
-                        <TableCell align="right"><Typography variant="subtitle2" fontWeight={600}>Descuento Efectivo</Typography></TableCell>
-                        <TableCell align="right"><Typography variant="subtitle2" fontWeight={600}>Neto Viaje</Typography></TableCell>
+                        <TableCell><Typography variant="subtitle2" fontWeight={600}>{t('Fecha y Hora', 'Date & Time')}</Typography></TableCell>
+                        <TableCell><Typography variant="subtitle2" fontWeight={600}>{t('ID Viaje', 'Trip ID')}</Typography></TableCell>
+                        <TableCell><Typography variant="subtitle2" fontWeight={600}>{t('Pasajero', 'Passenger')}</Typography></TableCell>
+                        <TableCell><Typography variant="subtitle2" fontWeight={600}>{t('Método de Pago', 'Payment Method')}</Typography></TableCell>
+                        <TableCell align="right"><Typography variant="subtitle2" fontWeight={600}>{t('Precio Original', 'Original Fare')}</Typography></TableCell>
+                        <TableCell align="right"><Typography variant="subtitle2" fontWeight={600}>{t('Ganancia Conductor', 'Driver Earnings')}</Typography></TableCell>
+                        <TableCell align="right"><Typography variant="subtitle2" fontWeight={600}>{t('Comisión Lilo', 'Lilo Commission')}</Typography></TableCell>
+                        <TableCell align="right"><Typography variant="subtitle2" fontWeight={600}>{t('Descuento Efectivo', 'Cash Deduction')}</Typography></TableCell>
+                        <TableCell align="right"><Typography variant="subtitle2" fontWeight={600}>{t('Neto Viaje', 'Trip Net')}</Typography></TableCell>
                       </TableRow>
                     </TableHead>
                     <TableBody>
@@ -491,7 +511,10 @@ const PaymentModal: React.FC<PaymentModalProps> = ({ open, onClose, driver, onUp
                         <TableRow>
                           <TableCell colSpan={10} align="center" sx={{ py: 6 }}>
                             <Typography color="textSecondary">
-                              No hay viajes pendientes de pago o debitar para este conductor.
+                              {t(
+                                'No hay viajes pendientes de pago o debitar para este conductor.',
+                                'There are no pending trips to pay or debit for this driver.'
+                              )}
                             </Typography>
                           </TableCell>
                         </TableRow>
@@ -518,12 +541,12 @@ const PaymentModal: React.FC<PaymentModalProps> = ({ open, onClose, driver, onUp
                                 </Typography>
                               </TableCell>
                               <TableCell>
-                                <Typography variant="body2">{trip.passengerName}</Typography>
+                                <Typography variant="body2">{trip.passengerName || t('Pasajero', 'Passenger')}</Typography>
                               </TableCell>
                               <TableCell>
                                 <Chip
                                   icon={isCash ? <IconCash size={16} /> : <IconCreditCard size={16} />}
-                                  label={isCash ? 'Efectivo (Cash)' : 'Tarjeta'}
+                                  label={isCash ? t('Efectivo (Cash)', 'Cash') : t('Tarjeta', 'Card')}
                                   color={isCash ? 'warning' : 'success'}
                                   size="small"
                                 />
@@ -574,14 +597,17 @@ const PaymentModal: React.FC<PaymentModalProps> = ({ open, onClose, driver, onUp
             <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, color: 'text.secondary' }}>
               <IconCheck size={16} style={{ color: '#4caf50' }} />
               <Typography variant="caption">
-                Última transacción guardada en estado local ({stripePaymentState.tripsCount} viajes, Payout: {formatCurrency(stripePaymentState.financials.netPayout)})
+                {t(
+                  `Última transacción guardada en estado local (${stripePaymentState.tripsCount} viajes, Payout: ${formatCurrency(stripePaymentState.financials.netPayout)})`,
+                  `Last transaction saved in local state (${stripePaymentState.tripsCount} trips, Payout: ${formatCurrency(stripePaymentState.financials.netPayout)})`
+                )}
               </Typography>
             </Box>
           )}
         </Box>
         <Box sx={{ display: 'flex', gap: 2 }}>
           <Button variant="outlined" onClick={onClose} disabled={processing}>
-            Cerrar
+            {t('Cerrar', 'Close')}
           </Button>
           <Button
             variant="contained"
@@ -590,7 +616,9 @@ const PaymentModal: React.FC<PaymentModalProps> = ({ open, onClose, driver, onUp
             disabled={processing || selectedTrips.length === 0 || trips.length === 0 || financialSummary.netPayout <= 0 || !driver?.stripeAccountId}
             startIcon={processing ? <CircularProgress size={20} color="inherit" /> : null}
           >
-            {processing ? 'Procesando Pago...' : `Pagar Seleccionados (${selectedTrips.length})`}
+            {processing
+              ? t('Procesando Pago...', 'Processing Payout...')
+              : t(`Pagar Seleccionados (${selectedTrips.length})`, `Pay Selected (${selectedTrips.length})`)}
           </Button>
         </Box>
       </DialogActions>

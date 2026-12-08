@@ -24,6 +24,8 @@ import {
 } from "@/utils/functions";
 import { formatFriendlyError } from "@/utils/friendlyError";
 
+import { useLanguage } from "@/contexts/LanguageContext";
+
 interface EditRiderModalProps {
   open: boolean;
   onClose: () => void;
@@ -31,19 +33,24 @@ interface EditRiderModalProps {
   onUpdate: () => void;
 }
 
-const validationSchema = Yup.object({
-  driverName: Yup.string().required("El nombre es requerido"),
-  licensePlate: Yup.string().required("La placa es requerida"),
-  phoneNumber: Yup.string().required("El teléfono es requerido"),
-});
-
 const EditRiderModal: React.FC<EditRiderModalProps> = ({
   open,
   onClose,
   rider,
   onUpdate,
 }) => {
+  const { isEn, t } = useLanguage();
   const [isConfirmOpen, setIsConfirmOpen] = useState(false);
+
+  const validationSchema = React.useMemo(
+    () =>
+      Yup.object({
+        driverName: Yup.string().required(t("El nombre es requerido", "Name is required")),
+        licensePlate: Yup.string().required(t("La placa es requerida", "License plate is required")),
+        phoneNumber: Yup.string().required(t("El teléfono es requerido", "Phone number is required")),
+      }),
+    [t]
+  );
 
   if (!rider) return null;
 
@@ -82,13 +89,18 @@ const EditRiderModal: React.FC<EditRiderModalProps> = ({
         });
       }
 
-      toast.success("Cambios guardados correctamente");
+      toast.success(t("Cambios guardados correctamente", "Changes saved successfully"));
       onUpdate();
       onClose();
     } catch (error) {
       console.error("Error updating rider:", error);
-      const errMsg = error instanceof Error ? error.message : String(error);
-      toast.error(`Error al guardar: ${errMsg}`);
+      toast.error(
+        formatFriendlyError(
+          error,
+          t("Ocurrió un error al guardar los cambios", "An error occurred while saving changes"),
+          isEn
+        )
+      );
     }
   };
 
@@ -106,20 +118,32 @@ const EditRiderModal: React.FC<EditRiderModalProps> = ({
         console.warn("[EditRiderModal] RTDB cleanup note:", rtdbErr);
       }
 
-      toast.success("Conductor y su cuenta de acceso fueron eliminados por completo");
+      toast.success(
+        t(
+          "Conductor y su cuenta de acceso fueron eliminados por completo",
+          "Driver and their access account were completely deleted"
+        )
+      );
       onUpdate();
       onClose();
     } catch (error) {
       console.error("Error deleting rider completely:", error);
       toast.error(
-        formatFriendlyError(error, "Ocurrió un error al eliminar los datos del conductor")
+        formatFriendlyError(
+          error,
+          t(
+            "Ocurrió un error al eliminar los datos del conductor",
+            "An error occurred while deleting the driver data"
+          ),
+          isEn
+        )
       );
     }
   };
 
   return (
     <Dialog open={open} onClose={onClose} maxWidth="sm" fullWidth>
-      <DialogTitle>Editar Conductor</DialogTitle>
+      <DialogTitle>{t("Editar Conductor", "Edit Driver")}</DialogTitle>
       <Formik
         initialValues={{
           ...rider,
@@ -136,7 +160,7 @@ const EditRiderModal: React.FC<EditRiderModalProps> = ({
                 <Field
                   name="driverName"
                   as={TextField}
-                  label="Nombre del Conductor"
+                  label={t("Nombre del Conductor", "Driver Name")}
                   fullWidth
                   error={touched.driverName && !!errors.driverName}
                   helperText={<ErrorMessage name="driverName" />}
@@ -144,7 +168,7 @@ const EditRiderModal: React.FC<EditRiderModalProps> = ({
                 <Field
                   name="licensePlate"
                   as={TextField}
-                  label="Placa del Vehículo"
+                  label={t("Placa del Vehículo", "Vehicle Plate")}
                   fullWidth
                   error={touched.licensePlate && !!errors.licensePlate}
                   helperText={<ErrorMessage name="licensePlate" />}
@@ -152,7 +176,7 @@ const EditRiderModal: React.FC<EditRiderModalProps> = ({
                  <Field
                   name="phoneNumber"
                   as={TextField}
-                  label="Teléfono"
+                  label={t("Teléfono", "Phone Number")}
                   fullWidth
                   error={touched.phoneNumber && !!errors.phoneNumber}
                   helperText={<ErrorMessage name="phoneNumber" />}
@@ -171,18 +195,18 @@ const EditRiderModal: React.FC<EditRiderModalProps> = ({
                         name="isConductorActive"
                       />
                     }
-                    label="Conductor Activo"
+                    label={t("Conductor Activo", "Active Driver")}
                   />
                 )}
               </Box>
             </DialogContent>
             <DialogActions>
-              <Button onClick={onClose}>Cancelar</Button>
+              <Button onClick={onClose}>{t("Cancelar", "Cancel")}</Button>
               <Button color="error" onClick={() => setIsConfirmOpen(true)}>
-                Eliminar Conductor
+                {t("Eliminar Conductor", "Delete Driver")}
               </Button>
               <Button type="submit" variant="contained" color="primary">
-                Guardar Cambios
+                {t("Guardar Cambios", "Save Changes")}
               </Button>
             </DialogActions>
           </Form>

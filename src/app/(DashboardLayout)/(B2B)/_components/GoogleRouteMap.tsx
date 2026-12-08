@@ -1,13 +1,14 @@
 "use client";
 
 import React, { useEffect, useRef, useState } from "react";
-import { Box, Card, Typography, Stack, Chip, CircularProgress } from "@mui/material";
+import { Box, Card, Typography, Stack, Chip, CircularProgress, Divider } from "@mui/material";
 import { IconMapPin, IconRoute, IconClock, IconShieldCheck } from "@tabler/icons-react";
 import {
   DEFAULT_SV_CENTER,
   loadGoogleMapsScript,
   RoutePointCoord,
 } from "@/utils/googleMaps";
+import { useLanguage } from "@/contexts/LanguageContext";
 
 interface Props {
   origin: RoutePointCoord;
@@ -34,6 +35,7 @@ export default function GoogleRouteMap({
   onRouteCalculated,
   height = 320,
 }: Props) {
+  const { t } = useLanguage();
   const mapContainerRef = useRef<HTMLDivElement>(null);
   const mapRef = useRef<google.maps.Map | null>(null);
   const directionsRendererRef = useRef<google.maps.DirectionsRenderer | null>(null);
@@ -220,7 +222,9 @@ export default function GoogleRouteMap({
         >
           <CircularProgress size={14} />
           <Typography variant="caption" fontWeight={600} color="textSecondary">
-            {loadingMap ? "Cargando Google Maps..." : "Calculando ruta vial en SV..."}
+            {loadingMap
+              ? t("Cargando Google Maps...", "Loading Google Maps...")
+              : t("Calculando ruta vial en SV...", "Calculating driving route in SV...")}
           </Typography>
         </Box>
       )}
@@ -263,10 +267,10 @@ export default function GoogleRouteMap({
             </Box>
             <Box>
               <Typography variant="caption" color="textSecondary" display="block">
-                Distancia Vial SV
+                {t("Distancia Vial SV", "SV Road Distance")}
               </Typography>
               <Typography variant="subtitle2" fontWeight={800}>
-                {liveDistanceKm} km {roundTrip && "(Ida y Vuelta)"}
+                {liveDistanceKm} km {roundTrip && t("(Ida y Vuelta)", "(Round Trip)")}
               </Typography>
             </Box>
           </Stack>
@@ -290,7 +294,7 @@ export default function GoogleRouteMap({
             </Box>
             <Box>
               <Typography variant="caption" color="textSecondary" display="block">
-                Tiempo Estimado
+                {t("Tiempo Estimado", "Estimated Time")}
               </Typography>
               <Typography variant="subtitle2" fontWeight={800}>
                 ~{liveDurationMin} min
@@ -303,7 +307,7 @@ export default function GoogleRouteMap({
             color="success"
             variant="outlined"
             icon={<IconShieldCheck size={14} />}
-            label="Google Maps Conectado"
+            label={t("Google Maps Conectado", "Google Maps Connected")}
             sx={{ display: { xs: "none", md: "inline-flex" }, fontWeight: 600 }}
           />
         </Box>
@@ -311,5 +315,3 @@ export default function GoogleRouteMap({
     </Card>
   );
 }
-
-import { Divider } from "@mui/material";

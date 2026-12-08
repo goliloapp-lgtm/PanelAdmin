@@ -45,6 +45,7 @@ import {
 } from "@/services/b2b";
 import toast from "react-hot-toast";
 import { formatFriendlyError } from "@/utils/friendlyError";
+import { useLanguage } from "@/contexts/LanguageContext";
 import {
   formatCadenceLabel,
   formatPendingCadenceLabel,
@@ -64,6 +65,7 @@ export const CostCenterManager: React.FC<CostCenterManagerProps> = ({
   companyId,
   countryCode,
 }) => {
+  const { isEn, t } = useLanguage();
   const [costCenters, setCostCenters] = useState<CostCenter[]>([]);
   const [limitRequests, setLimitRequests] = useState<LimitRequest[]>([]);
   const [loading, setLoading] = useState(true);
@@ -125,13 +127,23 @@ export const CostCenterManager: React.FC<CostCenterManagerProps> = ({
     setIsUnlimited(unlimited);
     setBudgetLimitInput(unlimited ? "" : String(cc.budgetLimit));
     setBudgetPeriodInput(cc.budgetPeriod || "");
-    setChangeReason("Ajuste directo de techo corporativo (CF-81)");
+    setChangeReason(
+      t(
+        "Ajuste directo de techo corporativo (CF-81)",
+        "Direct corporate cap adjustment (CF-81)"
+      )
+    );
     setOpenModal(true);
   };
 
   const handleSave = async () => {
     if (!name.trim()) {
-      toast.error("Por favor ingresa el nombre del centro de costo.");
+      toast.error(
+        t(
+          "Por favor ingresa el nombre del centro de costo.",
+          "Please enter the cost center name."
+        )
+      );
       return;
     }
 
@@ -140,7 +152,12 @@ export const CostCenterManager: React.FC<CostCenterManagerProps> = ({
     if (!isUnlimited) {
       const numeric = Number(budgetLimitInput);
       if (!Number.isFinite(numeric) || !Number.isInteger(numeric) || numeric <= 0) {
-        toast.error("Ingresa un límite entero mayor a $0 USD o activa 'Sin límite'.");
+        toast.error(
+          t(
+            "Ingresa un límite entero mayor a $0 USD o activa 'Sin límite'.",
+            "Enter a whole number limit greater than $0 USD or enable 'Unlimited'."
+          )
+        );
         return;
       }
       parsedLimit = numeric;
@@ -162,14 +179,20 @@ export const CostCenterManager: React.FC<CostCenterManagerProps> = ({
             // El motivo viaja en los DATOS: antes iba como cuarto argumento, que
             // `updateCostCenter` interpreta como país, y el callable escribía en
             // `countries/ajuste directo…/`.
-            reason: changeReason.trim() || "Ajuste directo de techo corporativo (CF-81)",
+            reason: changeReason.trim() || t("Ajuste directo de techo corporativo (CF-81)", "Direct corporate cap adjustment (CF-81)"),
           },
           countryCode
         );
         toast.success(
           periodChanged && editingCenter.budgetWindowStart
-            ? "Techo actualizado. El cambio de cadencia aplicará al cerrar la ventana actual (D10)."
-            : "Límite de presupuesto actualizado correctamente."
+            ? t(
+                "Techo actualizado. El cambio de cadencia aplicará al cerrar la ventana actual (D10).",
+                "Cap updated. The cadence change will apply when the current window closes (D10)."
+              )
+            : t(
+                "Límite de presupuesto actualizado correctamente.",
+                "Budget limit updated successfully."
+              )
         );
       } else {
         await createCostCenter(
@@ -184,13 +207,19 @@ export const CostCenterManager: React.FC<CostCenterManagerProps> = ({
           },
           countryCode
         );
-        toast.success("Centro de costo creado con éxito.");
+        toast.success(
+          t("Centro de costo creado con éxito.", "Cost center created successfully.")
+        );
       }
       setOpenModal(false);
       fetchCostCentersAndAudit();
     } catch (err: any) {
       toast.error(
-        formatFriendlyError(err, "No se pudo guardar el centro de costo.")
+        formatFriendlyError(
+          err,
+          t("No se pudo guardar el centro de costo.", "Could not save cost center."),
+          isEn
+        )
       );
     } finally {
       setSubmitting(false);
@@ -210,10 +239,16 @@ export const CostCenterManager: React.FC<CostCenterManagerProps> = ({
             <IconBuildingCommunity size={22} color="#1976D2" />
             <Box>
               <Typography variant="h6" fontWeight={600}>
-                Techo Único de Consumo Corporativo & Centros de Costo (CF-23)
+                {t(
+                  "Techo Único de Consumo Corporativo & Centros de Costo (CF-23)",
+                  "Corporate Spending Cap & Cost Centers (CF-23)"
+                )}
               </Typography>
               <Typography variant="caption" color="text.secondary">
-                `budgetLimit: null` = Sin límite · `spent` (completados) + `reserved` (en curso) se reinician automáticamente al cambiar de ventana de facturación.
+                {t(
+                  "`budgetLimit: null` = Sin límite · `spent` (completados) + `reserved` (en curso) se reinician automáticamente al cambiar de ventana de facturación.",
+                  "`budgetLimit: null` = Unlimited · `spent` (completed) + `reserved` (in progress) reset automatically when the billing window rolls over."
+                )}
               </Typography>
             </Box>
           </Stack>
@@ -223,7 +258,7 @@ export const CostCenterManager: React.FC<CostCenterManagerProps> = ({
             startIcon={<IconPlus size={16} />}
             onClick={handleOpenCreate}
           >
-            Nuevo Techo / Centro
+            {t("Nuevo Techo / Centro", "New Cap / Center")}
           </Button>
         </Stack>
 
@@ -232,7 +267,10 @@ export const CostCenterManager: React.FC<CostCenterManagerProps> = ({
         ) : costCenters.length === 0 ? (
           <Box sx={{ p: 3, textAlign: "center", bgcolor: "grey.50", borderRadius: 2 }}>
             <Typography variant="body2" color="text.secondary">
-              No hay centros de costo registrados para esta empresa.
+              {t(
+                "No hay centros de costo registrados para esta empresa.",
+                "No cost centers registered for this company."
+              )}
             </Typography>
           </Box>
         ) : (
@@ -240,13 +278,15 @@ export const CostCenterManager: React.FC<CostCenterManagerProps> = ({
             <Table size="small">
               <TableHead>
                 <TableRow>
-                  <TableCell>Nombre / Centro</TableCell>
-                  <TableCell>Cadencia</TableCell>
-                  <TableCell align="right">Techo del Ciclo</TableCell>
-                  <TableCell align="right">Gastado + Reservado</TableCell>
-                  <TableCell align="right">Disponible</TableCell>
-                  <TableCell align="center">Estado</TableCell>
-                  <TableCell align="right">Ajustar Techo</TableCell>
+                  <TableCell>{t("Nombre / Centro", "Name / Center")}</TableCell>
+                  <TableCell>{t("Cadencia", "Cadence")}</TableCell>
+                  <TableCell align="right">{t("Techo del Ciclo", "Cycle Cap")}</TableCell>
+                  <TableCell align="right">
+                    {t("Gastado + Reservado", "Spent + Reserved")}
+                  </TableCell>
+                  <TableCell align="right">{t("Disponible", "Available")}</TableCell>
+                  <TableCell align="center">{t("Estado", "Status")}</TableCell>
+                  <TableCell align="right">{t("Ajustar Techo", "Adjust Cap")}</TableCell>
                 </TableRow>
               </TableHead>
               <TableBody>
@@ -272,6 +312,10 @@ export const CostCenterManager: React.FC<CostCenterManagerProps> = ({
                   const isActive =
                     cc.active !== false &&
                     cc.status !== "inactive";
+                  const pendingLabel = formatPendingCadenceLabel(
+                    cc.budgetPeriodPending,
+                    isEn
+                  );
 
                   return (
                     <TableRow key={cc.id}>
@@ -279,11 +323,14 @@ export const CostCenterManager: React.FC<CostCenterManagerProps> = ({
                       <TableCell>
                         <Stack spacing={0.5} alignItems="flex-start">
                           <Typography variant="body2">
-                            {formatCadenceLabel(cc.budgetWindowPeriod || cc.budgetPeriod)}
+                            {formatCadenceLabel(
+                              cc.budgetWindowPeriod || cc.budgetPeriod,
+                              isEn
+                            )}
                           </Typography>
-                          {formatPendingCadenceLabel(cc.budgetPeriodPending) && (
+                          {pendingLabel && (
                             <Chip
-                              label={formatPendingCadenceLabel(cc.budgetPeriodPending)}
+                              label={pendingLabel}
                               size="small"
                               color="warning"
                               variant="outlined"
@@ -294,7 +341,7 @@ export const CostCenterManager: React.FC<CostCenterManagerProps> = ({
                       <TableCell align="right">
                         {isNoLimit ? (
                           <Chip
-                            label="SIN LÍMITE"
+                            label={t("SIN LÍMITE", "UNLIMITED")}
                             size="small"
                             color="info"
                             variant="outlined"
@@ -308,7 +355,9 @@ export const CostCenterManager: React.FC<CostCenterManagerProps> = ({
                       </TableCell>
                       <TableCell align="right">
                         <Typography variant="body2" fontWeight={600}>
-                          ${spent.toFixed(2)} gastado · ${reserved.toFixed(2)} reservado
+                          {isEn
+                            ? `$${spent.toFixed(2)} spent · $${reserved.toFixed(2)} reserved`
+                            : `$${spent.toFixed(2)} gastado · $${reserved.toFixed(2)} reservado`}
                           {!isNoLimit ? ` (${percent}%)` : ""}
                         </Typography>
                         {!isNoLimit && (
@@ -323,7 +372,7 @@ export const CostCenterManager: React.FC<CostCenterManagerProps> = ({
                       <TableCell align="right">
                         {isNoLimit || available === null ? (
                           <Typography variant="body2" fontWeight={700} color="info.main">
-                            SIN LÍMITE
+                            {t("SIN LÍMITE", "UNLIMITED")}
                           </Typography>
                         ) : (
                           <Typography
@@ -337,7 +386,7 @@ export const CostCenterManager: React.FC<CostCenterManagerProps> = ({
                       </TableCell>
                       <TableCell align="center">
                         <Chip
-                          label={isActive ? "Activo" : "Inactivo"}
+                          label={isActive ? t("Activo", "Active") : t("Inactivo", "Inactive")}
                           size="small"
                           color={isActive ? "success" : "default"}
                         />
@@ -349,7 +398,7 @@ export const CostCenterManager: React.FC<CostCenterManagerProps> = ({
                           startIcon={<IconEdit size={15} />}
                           onClick={() => handleOpenEdit(cc)}
                         >
-                          Editar techo
+                          {t("Editar techo", "Edit cap")}
                         </Button>
                       </TableCell>
                     </TableRow>
@@ -367,7 +416,10 @@ export const CostCenterManager: React.FC<CostCenterManagerProps> = ({
             <Stack direction="row" alignItems="center" spacing={1} sx={{ mb: 1 }}>
               <IconHistory size={18} color="#64748b" />
               <Typography variant="subtitle2" fontWeight={600} color="text.secondary">
-                Historial de Cambios de Techo (`costCentreHistory`)
+                {t(
+                  "Historial de Cambios de Techo (`costCentreHistory`)",
+                  "Cap Change History (`costCentreHistory`)"
+                )}
               </Typography>
             </Stack>
             <Stack spacing={1}>
@@ -381,15 +433,15 @@ export const CostCenterManager: React.FC<CostCenterManagerProps> = ({
                   <Typography variant="caption">
                     <strong>{req.costCenterName || req.costCenterId}:</strong>{" "}
                     {req.previousLimit === null || req.previousLimit === undefined
-                      ? "SIN LÍMITE"
+                      ? t("SIN LÍMITE", "UNLIMITED")
                       : `$${Number(req.previousLimit).toFixed(2)}`}{" "}
                     →{" "}
                     <strong>
                       {req.requestedLimit === null || req.requestedLimit === undefined
-                        ? "SIN LÍMITE"
+                        ? t("SIN LÍMITE", "UNLIMITED")
                         : `$${Number(req.requestedLimit).toFixed(2)} USD`}
                     </strong>{" "}
-                    ({req.reason}) · por {req.requestedByName || "Admin"}
+                    ({req.reason}) · {t("por", "by")} {req.requestedByName || "Admin"}
                   </Typography>
                 </Alert>
               ))}
@@ -407,16 +459,21 @@ export const CostCenterManager: React.FC<CostCenterManagerProps> = ({
       >
         <DialogTitle>
           {editingCenter
-            ? "Ajustar Techo de Consumo en Caliente (CF-81)"
-            : "Nuevo Centro de Costo / Techo"}
+            ? t(
+                "Ajustar Techo de Consumo en Caliente (CF-81)",
+                "Adjust Spending Cap Live (CF-81)"
+              )
+            : t("Nuevo Centro de Costo / Techo", "New Cost Center / Cap")}
         </DialogTitle>
         <DialogContent dividers>
           <Grid container spacing={2}>
             <Grid size={{ xs: 12 }}>
-              <Typography variant="caption">Nombre del Techo / Centro *</Typography>
+              <Typography variant="caption">
+                {t("Nombre del Techo / Centro *", "Cap / Center Name *")}
+              </Typography>
               <CustomTextField
                 fullWidth
-                placeholder="Ej. Operaciones Generales"
+                placeholder={t("Ej. Operaciones Generales", "E.g. General Operations")}
                 value={name}
                 onChange={(e: any) => setName(e.target.value)}
               />
@@ -430,13 +487,19 @@ export const CostCenterManager: React.FC<CostCenterManagerProps> = ({
                     color="primary"
                   />
                 }
-                label="Sin límite de consumo (budgetLimit = null)"
+                label={t(
+                  "Sin límite de consumo (budgetLimit = null)",
+                  "No spending limit (budgetLimit = null)"
+                )}
               />
             </Grid>
             {!isUnlimited && (
               <Grid size={{ xs: 12 }}>
                 <Typography variant="caption">
-                  Límite de Gasto por Ciclo ($ USD, entero mayor a 0) *
+                  {t(
+                    "Límite de Gasto por Ciclo ($ USD, entero mayor a 0) *",
+                    "Cycle Spending Limit ($ USD, integer > 0) *"
+                  )}
                 </Typography>
                 <CustomTextField
                   fullWidth
@@ -452,7 +515,7 @@ export const CostCenterManager: React.FC<CostCenterManagerProps> = ({
               <>
                 <Grid size={{ xs: 12 }}>
                   <Typography variant="caption">
-                    Cadencia de Facturación (D10)
+                    {t("Cadencia de Facturación (D10)", "Billing Cadence (D10)")}
                   </Typography>
                   <CustomTextField
                     select
@@ -461,12 +524,20 @@ export const CostCenterManager: React.FC<CostCenterManagerProps> = ({
                     onChange={(e: any) => setBudgetPeriodInput(e.target.value)}
                     helperText={
                       editingCenter.budgetWindowStart
-                        ? "Centro con ventana abierta: el cambio aplicará al cierre del ciclo en curso (D10)."
-                        : "Sin ventana abierta: la cadencia cambia de inmediato."
+                        ? t(
+                            "Centro con ventana abierta: el cambio aplicará al cierre del ciclo en curso (D10).",
+                            "Center has an open window: change will apply when the current cycle closes (D10)."
+                          )
+                        : t(
+                            "Sin ventana abierta: la cadencia cambia de inmediato.",
+                            "No open window: cadence changes immediately."
+                          )
                     }
                   >
                     <MenuItem value="">
-                      Mantener actual ({formatCadenceLabel(editingCenter.budgetPeriod)})
+                      {isEn
+                        ? `Keep current (${formatCadenceLabel(editingCenter.budgetPeriod, true)})`
+                        : `Mantener actual (${formatCadenceLabel(editingCenter.budgetPeriod, false)})`}
                     </MenuItem>
                     {(cadences.length > 0
                       ? cadences
@@ -478,16 +549,21 @@ export const CostCenterManager: React.FC<CostCenterManagerProps> = ({
                         ]
                     ).map((cad: any) => (
                       <MenuItem key={cad.id} value={cad.id}>
-                        {cad.label || formatCadenceLabel(cad.id)}
+                        {isEn
+                          ? formatCadenceLabel(cad.id, true)
+                          : cad.label || formatCadenceLabel(cad.id, false)}
                       </MenuItem>
                     ))}
                   </CustomTextField>
-                  {formatPendingCadenceLabel(editingCenter.budgetPeriodPending) && (
+                  {formatPendingCadenceLabel(editingCenter.budgetPeriodPending, isEn) && (
                     <Alert severity="warning" sx={{ mt: 1, py: 0.25 }}>
                       <Typography variant="caption">
-                        Cambio programado actual:{" "}
+                        {t("Cambio programado actual:", "Current scheduled change:")}{" "}
                         <strong>
-                          {formatPendingCadenceLabel(editingCenter.budgetPeriodPending)}
+                          {formatPendingCadenceLabel(
+                            editingCenter.budgetPeriodPending,
+                            isEn
+                          )}
                         </strong>
                       </Typography>
                     </Alert>
@@ -496,11 +572,17 @@ export const CostCenterManager: React.FC<CostCenterManagerProps> = ({
 
                 <Grid size={{ xs: 12 }}>
                   <Typography variant="caption">
-                    Motivo de Ajuste (Historial `costCentreHistory`)
+                    {t(
+                      "Motivo de Ajuste (Historial `costCentreHistory`)",
+                      "Adjustment Reason (`costCentreHistory` History)"
+                    )}
                   </Typography>
                   <CustomTextField
                     fullWidth
-                    placeholder="Ej. Ampliación de techo para cierre de mes"
+                    placeholder={t(
+                      "Ej. Ampliación de techo para cierre de mes",
+                      "E.g. Cap increase for month-end closing"
+                    )}
                     value={changeReason}
                     onChange={(e: any) => setChangeReason(e.target.value)}
                   />
@@ -510,13 +592,15 @@ export const CostCenterManager: React.FC<CostCenterManagerProps> = ({
           </Grid>
         </DialogContent>
         <DialogActions>
-          <Button onClick={() => setOpenModal(false)}>Cancelar</Button>
+          <Button onClick={() => setOpenModal(false)}>
+            {t("Cancelar", "Cancel")}
+          </Button>
           <Button
             variant="contained"
             onClick={handleSave}
             disabled={submitting}
           >
-            {editingCenter ? "Aplicar Techo" : "Guardar"}
+            {editingCenter ? t("Aplicar Techo", "Apply Cap") : t("Guardar", "Save")}
           </Button>
         </DialogActions>
       </Dialog>

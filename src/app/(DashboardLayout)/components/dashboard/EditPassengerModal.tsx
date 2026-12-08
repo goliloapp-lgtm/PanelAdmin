@@ -1,5 +1,6 @@
+'use client';
 
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useMemo } from "react";
 import {
   Dialog,
   DialogTitle,
@@ -25,6 +26,7 @@ import {
   requestEmailVerificationCodeCallable,
 } from "@/utils/functions";
 import { formatFriendlyError } from "@/utils/friendlyError";
+import { useLanguage } from "@/contexts/LanguageContext";
 
 interface EditPassengerModalProps {
   open: boolean;
@@ -33,23 +35,30 @@ interface EditPassengerModalProps {
   onUpdate: () => void;
 }
 
-const validationSchema = Yup.object({
-  firstName: Yup.string().required("El nombre es requerido"),
-  lastName: Yup.string().required("El apellido es requerido"),
-  email: Yup.string().email("Email inválido").required("El email es requerido"),
-  phone: Yup.string().required("El teléfono es requerido"),
-});
-
 const EditPassengerModal: React.FC<EditPassengerModalProps> = ({
   open,
   onClose,
   passenger,
   onUpdate,
 }) => {
+  const { isEn, t } = useLanguage();
   const [isConfirmOpen, setIsConfirmOpen] = useState(false);
   const [emailStatus, setEmailStatus] = useState<{ isVerified: boolean; verifiedAt?: string | null } | null>(null);
   const [checkingEmail, setCheckingEmail] = useState(false);
   const [sendingVerification, setSendingVerification] = useState(false);
+
+  const validationSchema = useMemo(
+    () =>
+      Yup.object({
+        firstName: Yup.string().required(t("El nombre es requerido", "First name is required")),
+        lastName: Yup.string().required(t("El apellido es requerido", "Last name is required")),
+        email: Yup.string()
+          .email(t("Email inválido", "Invalid email"))
+          .required(t("El email es requerido", "Email is required")),
+        phone: Yup.string().required(t("El teléfono es requerido", "Phone number is required")),
+      }),
+    [isEn, t]
+  );
 
   useEffect(() => {
     if (open && passenger?.id) {
@@ -76,9 +85,19 @@ const EditPassengerModal: React.FC<EditPassengerModalProps> = ({
     try {
       const res = await requestEmailVerificationCodeCallable({ email: passenger.email });
       if (res.data.success) {
-        toast.success("Código de verificación enviado al correo del pasajero.");
+        toast.success(
+          t(
+            "Código de verificación enviado al correo del pasajero.",
+            "Verification code sent to passenger's email."
+          )
+        );
       } else {
-        toast.error("Error al enviar código de verificación.");
+        toast.error(
+          t(
+            "Error al enviar código de verificación.",
+            "Failed to send verification code."
+          )
+        );
       }
     } catch (error: any) {
       console.error("Error sending verification code:", error);
@@ -93,13 +112,16 @@ const EditPassengerModal: React.FC<EditPassengerModalProps> = ({
   const handleUpdate = async (values: Passenger) => {
     try {
       await updateUser(passenger.id, values);
-      toast.success("Cambios guardados correctamente");
+      toast.success(t("Cambios guardados correctamente", "Changes saved successfully"));
       onUpdate();
       onClose();
     } catch (error) {
       console.error("Error updating user:", error);
       toast.error(
-        formatFriendlyError(error, "Ocurrió un error al guardar los cambios")
+        formatFriendlyError(
+          error,
+          t("Ocurrió un error al guardar los cambios", "An error occurred while saving changes")
+        )
       );
     }
   };
@@ -108,20 +130,28 @@ const EditPassengerModal: React.FC<EditPassengerModalProps> = ({
     try {
       // Elimina cuenta de Firebase Auth + users + drivers + wallets + reactivationTokens
       await adminDeleteUserCallable({ userId: passenger.id });
-      toast.success("Pasajero y su cuenta de acceso fueron eliminados por completo");
+      toast.success(
+        t(
+          "Pasajero y su cuenta de acceso fueron eliminados por completo",
+          "Passenger and their access account were completely deleted"
+        )
+      );
       onUpdate();
       onClose();
     } catch (error) {
       console.error("Error deleting user completely:", error);
       toast.error(
-        formatFriendlyError(error, "Ocurrió un error al eliminar el pasajero")
+        formatFriendlyError(
+          error,
+          t("Ocurrió un error al eliminar el pasajero", "An error occurred while deleting the passenger")
+        )
       );
     }
   };
 
   return (
     <Dialog open={open} onClose={onClose} maxWidth="sm" fullWidth>
-      <DialogTitle>Editar Pasajero</DialogTitle>
+      <DialogTitle>{t("Editar Pasajero", "Edit Passenger")}</DialogTitle>
       <Formik
         initialValues={passenger}
         validationSchema={validationSchema}
@@ -134,7 +164,7 @@ const EditPassengerModal: React.FC<EditPassengerModalProps> = ({
                 <Field
                   name="firstName"
                   as={TextField}
-                  label="Nombre"
+                  label={t("Nombre", "First Name")}
                   fullWidth
                   error={touched.firstName && !!errors.firstName}
                   helperText={<ErrorMessage name="firstName" />}
@@ -142,7 +172,7 @@ const EditPassengerModal: React.FC<EditPassengerModalProps> = ({
                 <Field
                   name="lastName"
                   as={TextField}
-                  label="Apellido"
+                  label={t("Apellido", "Last Name")}
                   fullWidth
                   error={touched.lastName && !!errors.lastName}
                   helperText={<ErrorMessage name="lastName" />}
@@ -150,7 +180,7 @@ const EditPassengerModal: React.FC<EditPassengerModalProps> = ({
                 <Field
                   name="email"
                   as={TextField}
-                  label="Email"
+                  label={t("Email", "Email")}
                   fullWidth
                   error={touched.email && !!errors.email}
                   helperText={<ErrorMessage name="email" />}
@@ -158,7 +188,7 @@ const EditPassengerModal: React.FC<EditPassengerModalProps> = ({
                 <Field
                   name="phone"
                   as={TextField}
-                  label="Teléfono"
+                  label={t("Teléfono", "Phone")}
                   fullWidth
                   error={touched.phone && !!errors.phone}
                   helperText={<ErrorMessage name="phone" />}
@@ -167,18 +197,24 @@ const EditPassengerModal: React.FC<EditPassengerModalProps> = ({
 
                 <Divider sx={{ my: 1 }} />
                 <Typography variant="subtitle2" fontWeight={600}>
-                  Estado de Correo Electrónico
+                  {t("Estado de Correo Electrónico", "Email Verification Status")}
                 </Typography>
                 {checkingEmail ? (
                   <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
                     <CircularProgress size={16} />
-                    <Typography variant="body2" color="textSecondary">Consultando estado...</Typography>
+                    <Typography variant="body2" color="textSecondary">
+                      {t("Consultando estado...", "Checking status...")}
+                    </Typography>
                   </Box>
                 ) : emailStatus ? (
                   <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1 }}>
                     <Box sx={{ display: 'flex', alignItems: 'center', gap: 2 }}>
                       <Chip
-                        label={emailStatus.isVerified ? "Verificado" : "No verificado"}
+                        label={
+                          emailStatus.isVerified
+                            ? t("Verificado", "Verified")
+                            : t("No verificado", "Unverified")
+                        }
                         color={emailStatus.isVerified ? "success" : "warning"}
                         size="small"
                       />
@@ -189,28 +225,33 @@ const EditPassengerModal: React.FC<EditPassengerModalProps> = ({
                           onClick={handleSendVerification}
                           disabled={sendingVerification}
                         >
-                          {sendingVerification ? "Enviando..." : "Enviar Correo de Verificación"}
+                          {sendingVerification
+                            ? t("Enviando...", "Sending...")
+                            : t("Enviar Correo de Verificación", "Send Verification Email")}
                         </Button>
                       )}
                     </Box>
                     {emailStatus.isVerified && emailStatus.verifiedAt && (
                       <Typography variant="caption" color="textSecondary">
-                        Verificado el: {new Date(emailStatus.verifiedAt).toLocaleString()}
+                        {t("Verificado el:", "Verified on:")}{" "}
+                        {new Date(emailStatus.verifiedAt).toLocaleString(isEn ? "en-US" : "es-SV")}
                       </Typography>
                     )}
                   </Box>
                 ) : (
-                  <Typography variant="body2" color="textSecondary">No se pudo verificar el estado</Typography>
+                  <Typography variant="body2" color="textSecondary">
+                    {t("No se pudo verificar el estado", "Could not verify status")}
+                  </Typography>
                 )}
               </Box>
             </DialogContent>
             <DialogActions>
-              <Button onClick={onClose}>Cancelar</Button>
+              <Button onClick={onClose}>{t("Cancelar", "Cancel")}</Button>
               <Button color="error" onClick={() => setIsConfirmOpen(true)}>
-                Eliminar Usuario
+                {t("Eliminar Usuario", "Delete User")}
               </Button>
               <Button type="submit" variant="contained" color="primary">
-                Guardar Cambios
+                {t("Guardar Cambios", "Save Changes")}
               </Button>
             </DialogActions>
           </Form>

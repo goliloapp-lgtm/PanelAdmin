@@ -1,8 +1,11 @@
+'use client';
+
 import React from 'react';
 import { Select, MenuItem } from '@mui/material';
 import { useTheme } from '@mui/material/styles';
 import DashboardCard from '@/app/(DashboardLayout)/components/shared/DashboardCard';
 import dynamic from "next/dynamic";
+import { useLanguage } from '@/contexts/LanguageContext';
 const Chart = dynamic(() => import("react-apexcharts"), { ssr: false });
 
 interface SalesOverviewProps {
@@ -11,6 +14,7 @@ interface SalesOverviewProps {
 }
 
 const SalesOverview: React.FC<SalesOverviewProps> = ({ series, categories }) => {
+    const { isEn, t } = useLanguage();
     // Estado para el mes seleccionado
     const [month, setMonth] = React.useState('1');
 
@@ -23,6 +27,20 @@ const SalesOverview: React.FC<SalesOverviewProps> = ({ series, categories }) => 
     const theme = useTheme();
     const primary = theme.palette.primary.main;
     const secondary = theme.palette.secondary.main;
+
+    const localizedSeries = React.useMemo(
+        () =>
+            series.map((item) => {
+                if (item.name === 'Total Ventas ($)') {
+                    return { ...item, name: t('Total Ventas ($)', 'Total Sales ($)') };
+                }
+                if (item.name === 'Comisión Lilo ($)') {
+                    return { ...item, name: t('Comisión Lilo ($)', 'Lilo Commission ($)') };
+                }
+                return item;
+            }),
+        [series, isEn, t]
+    );
 
     // Opciones de configuración para el gráfico de barras
     const optionscolumnchart: any = {
@@ -65,12 +83,18 @@ const SalesOverview: React.FC<SalesOverviewProps> = ({ series, categories }) => 
         tooltip: {
             theme: 'dark',
             fillSeriesColor: false,
+            y: {
+                formatter: (val: number) =>
+                    val !== undefined && val !== null
+                        ? `$${val.toLocaleString(isEn ? 'en-US' : 'es-SV')}`
+                        : '',
+            },
         },
     };
 
     // Renderiza la tarjeta con el gráfico y el selector de mes
     return (
-        <DashboardCard title="Vista General" action={
+        <DashboardCard title={t("Vista General", "Sales Overview")} action={
             <Select
                 labelId="month-dd"
                 id="month-dd"
@@ -78,12 +102,12 @@ const SalesOverview: React.FC<SalesOverviewProps> = ({ series, categories }) => 
                 size="small"
                 onChange={handleChange}
             >
-                <MenuItem value={1}>Últimos viajes</MenuItem>
+                <MenuItem value="1">{t("Últimos viajes", "Recent trips")}</MenuItem>
             </Select>
         }>
             <Chart
                 options={optionscolumnchart}
-                series={series}
+                series={localizedSeries}
                 type="bar"
                 height={370} width={"100%"}
             />

@@ -69,7 +69,7 @@ import { describeCompanyUserProvisionFailure } from "@/utils/companyUserProvisio
 import { useLanguage } from "@/contexts/LanguageContext";
 
 export default function EmpresasPage() {
-  const { isEn } = useLanguage();
+  const { isEn, t } = useLanguage();
   const [companies, setCompanies] = useState<B2BCompany[]>([]);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
@@ -123,7 +123,10 @@ export default function EmpresasPage() {
           // Sin países declarados no se consulta ninguna colección: la regla la
           // denegaría. El mensaje lo dice en vez de afirmar una cartera vacía.
           setScopeNotice(
-            "Tu cuenta no declara países donde operar. Pide a un administrador que asigne tu país para ver las empresas."
+            t(
+              "Tu cuenta no declara países donde operar. Pide a un administrador que asigne tu país para ver las empresas.",
+              "Your account does not declare operating countries. Ask an administrator to assign your country to view companies."
+            )
           );
           setLoadError(null);
           setLoading(false);
@@ -145,7 +148,8 @@ export default function EmpresasPage() {
             console.error("[EmpresasPage] Error suscribiéndose a empresas:", err);
             const friendlyMessage = formatFriendlyError(
               err,
-              "No pudimos cargar el listado de empresas."
+              t("No pudimos cargar el listado de empresas.", "Could not load the companies list."),
+              isEn
             );
             // El toast se agota en segundos; este estado se queda hasta que llegue
             // un snapshot nuevo, para que un rechazo de permisos no se vea nunca
@@ -167,7 +171,9 @@ export default function EmpresasPage() {
               .map((countryCode) => countryCode.toUpperCase())
               .join(", ");
             setCoverageWarning(
-              `No pudimos cargar las empresas de ${failed}. El listado muestra solo las empresas de los países que respondieron.`
+              isEn
+                ? `Could not load companies for ${failed}. The list only shows companies from countries that responded.`
+                : `No pudimos cargar las empresas de ${failed}. El listado muestra solo las empresas de los países que respondieron.`
             );
           }
         );
@@ -183,7 +189,11 @@ export default function EmpresasPage() {
         console.error("[EmpresasPage] Error leyendo los países de la cuenta:", err);
         const friendlyMessage = formatFriendlyError(
           err,
-          "No pudimos leer los países donde opera tu cuenta."
+          t(
+            "No pudimos leer los países donde opera tu cuenta.",
+            "Could not read the operating countries for your account."
+          ),
+          isEn
         );
         setLoadError(friendlyMessage);
         setCompanies([]);
@@ -195,7 +205,7 @@ export default function EmpresasPage() {
       cancelled = true;
       if (unsubscribe) unsubscribe();
     };
-  }, []);
+  }, [isEn, t]);
 
   const handleOpenCreate = () => {
     setSelectedCompany(null);
@@ -212,7 +222,9 @@ export default function EmpresasPage() {
     setCapImmediate(Boolean(c.allowsImmediateTrips));
     setCapScheduled(c.allowsScheduledTrips !== false);
     setCapLeadMinutes(c.minimumBookingLeadMinutes ?? 180);
-    setCapReason("Ajuste operativo de capacidades");
+    setCapReason(
+      t("Ajuste operativo de capacidades", "Operational capabilities adjustment")
+    );
     setCapModalOpen(true);
   };
 
@@ -223,7 +235,11 @@ export default function EmpresasPage() {
     // mapeo lo toma del path); si faltara, se avisa en vez de inventar una ruta.
     const capabilityCountry = (capCompany.countryId || "").trim().toLowerCase();
     if (!capabilityCountry) {
-      toast.error("No se pudo determinar el país de la empresa.");
+      if (!isEn) {
+        toast.error("No se pudo determinar el país de la empresa.");
+      } else {
+        toast.error("Could not determine the company's country.");
+      }
       return;
     }
     try {
@@ -238,11 +254,23 @@ export default function EmpresasPage() {
         minimumBookingLeadMinutes: Number(capLeadMinutes) || 180,
         reason: capReason.trim() || undefined,
       });
-      toast.success("Configuración operativa de la empresa actualizada con éxito.");
+      toast.success(
+        t(
+          "Configuración operativa de la empresa actualizada con éxito.",
+          "Company operational configuration updated successfully."
+        )
+      );
       setCapModalOpen(false);
     } catch (err: any) {
       toast.error(
-        formatFriendlyError(err, "No se pudo actualizar la configuración de la empresa.")
+        formatFriendlyError(
+          err,
+          t(
+            "No se pudo actualizar la configuración de la empresa.",
+            "Could not update the company configuration."
+          ),
+          isEn
+        )
       );
     } finally {
       setSavingCap(false);
@@ -258,7 +286,16 @@ export default function EmpresasPage() {
       });
       setCostCentreRequests(res.data?.requests || []);
     } catch (err: any) {
-      toast.error(formatFriendlyError(err, "No se pudieron cargar las solicitudes pendientes."));
+      toast.error(
+        formatFriendlyError(
+          err,
+          t(
+            "No se pudieron cargar las solicitudes pendientes.",
+            "Could not load pending requests."
+          ),
+          isEn
+        )
+      );
     } finally {
       setLoadingRequests(false);
     }
@@ -284,7 +321,12 @@ export default function EmpresasPage() {
 
   const handleApproveRequest = async (req: CostCentreRequestRow) => {
     if (!activeCountry) {
-      toast.error("No se pudo determinar el país de la solicitud.");
+      toast.error(
+        t(
+          "No se pudo determinar el país de la solicitud.",
+          "Could not determine the request's country."
+        )
+      );
       return;
     }
     try {
@@ -296,21 +338,39 @@ export default function EmpresasPage() {
         countryId: activeCountry,
         decision: "approved",
       });
-      toast.success("Solicitud aprobada y nuevo centro de costo habilitado.");
+      toast.success(
+        t(
+          "Solicitud aprobada y nuevo centro de costo habilitado.",
+          "Request approved and new cost center enabled."
+        )
+      );
       handleOpenRequests();
     } catch (err: any) {
-      toast.error(formatFriendlyError(err, "No se pudo aprobar la solicitud."));
+      toast.error(
+        formatFriendlyError(
+          err,
+          t("No se pudo aprobar la solicitud.", "Could not approve the request."),
+          isEn
+        )
+      );
     }
   };
 
   const handleRejectRequest = async () => {
     if (!selectedReqForReject) return;
     if (!activeCountry) {
-      toast.error("No se pudo determinar el país de la solicitud.");
+      toast.error(
+        t(
+          "No se pudo determinar el país de la solicitud.",
+          "Could not determine the request's country."
+        )
+      );
       return;
     }
     if (!rejectionReason.trim()) {
-      toast.error("Por favor ingresa el motivo del rechazo.");
+      toast.error(
+        t("Por favor ingresa el motivo del rechazo.", "Please enter the rejection reason.")
+      );
       return;
     }
     try {
@@ -322,13 +382,24 @@ export default function EmpresasPage() {
         decision: "rejected",
         rejectionReason: rejectionReason.trim(),
       });
-      toast.success("La solicitud de centro de costo fue rechazada.");
+      toast.success(
+        t(
+          "La solicitud de centro de costo fue rechazada.",
+          "The cost center request was rejected."
+        )
+      );
       setRejectModalOpen(false);
       setSelectedReqForReject(null);
       setRejectionReason("");
       handleOpenRequests();
     } catch (err: any) {
-      toast.error(formatFriendlyError(err, "No se pudo rechazar la solicitud."));
+      toast.error(
+        formatFriendlyError(
+          err,
+          t("No se pudo rechazar la solicitud.", "Could not reject the request."),
+          isEn
+        )
+      );
     }
   };
 
@@ -339,10 +410,20 @@ export default function EmpresasPage() {
       if (selectedCompany) {
         // El país de la fila manda: el formulario arrastra un `countryId` heredado.
         await updateB2BCompany(selectedCompany.id, data, selectedCompany.countryId);
-        toast.success("Datos de la empresa actualizados correctamente.");
+        toast.success(
+          t(
+            "Datos de la empresa actualizados correctamente.",
+            "Company details updated successfully."
+          )
+        );
       } else {
         await createB2BCompany(data);
-        toast.success("Empresa registrada con éxito. Se envió el correo de activación al administrador.");
+        toast.success(
+          t(
+            "Empresa registrada con éxito. Se envió el correo de activación al administrador.",
+            "Company registered successfully. An activation email was sent to the administrator."
+          )
+        );
       }
       setOpenModal(false);
     } catch (err: any) {
@@ -355,7 +436,14 @@ export default function EmpresasPage() {
         : describeCompanyUserProvisionFailure(err);
       toast.error(
         provisionFailure?.message ??
-          formatFriendlyError(err, "No fue posible guardar los datos de la empresa.")
+          formatFriendlyError(
+            err,
+            t(
+              "No fue posible guardar los datos de la empresa.",
+              "Could not save company details."
+            ),
+            isEn
+          )
       );
       throw err;
     }
@@ -378,12 +466,18 @@ export default function EmpresasPage() {
   const emptyMessage = scopeNotice
     ? scopeNotice
     : loadError
-    ? "No se pudo cargar el listado de empresas."
+    ? t("No se pudo cargar el listado de empresas.", "Could not load the companies list.")
     : coverageWarning
-    ? "No hay empresas en los países que sí respondieron."
+    ? t(
+        "No hay empresas en los países que sí respondieron.",
+        "There are no companies in the countries that responded."
+      )
     : search
-    ? "No se encontraron empresas con ese criterio de búsqueda."
-    : "No hay empresas B2B registradas todavía.";
+    ? t(
+        "No se encontraron empresas con ese criterio de búsqueda.",
+        "No companies matched your search criteria."
+      )
+    : t("No hay empresas B2B registradas todavía.", "No B2B companies registered yet.");
 
   // Con la lectura rechazada no se conoce ningún conteo ni saldo: mostrar 0 o
   // "0.00 USD" afirmaría que la cartera está vacía, que es la mentira que el
@@ -392,8 +486,11 @@ export default function EmpresasPage() {
 
   return (
     <PageContainer
-      title="Empresas B2B | Lilo El Salvador"
-      description="Gestión integral de empresas corporativas y cuentas B2B"
+      title={t("Empresas B2B | Lilo El Salvador", "B2B Companies | Lilo El Salvador")}
+      description={t(
+        "Gestión integral de empresas corporativas y cuentas B2B",
+        "Comprehensive management of corporate clients and B2B accounts"
+      )}
     >
       <Box sx={{ mb: 3 }}>
         <Stack
@@ -420,7 +517,7 @@ export default function EmpresasPage() {
               onClick={handleOpenRequests}
               sx={{ px: 2, py: 1 }}
             >
-              Solicitudes de Centros (CF-84)
+              {t("Solicitudes de Centros (CF-84)", "Cost Center Requests (CF-84)")}
             </Button>
             <Button
               variant="contained"
@@ -439,7 +536,10 @@ export default function EmpresasPage() {
       {loadError && (
         <Alert severity="error" sx={{ mb: 3 }}>
           <Typography variant="subtitle2" fontWeight={700}>
-            No se pudo cargar el listado de empresas B2B
+            {t(
+              "No se pudo cargar el listado de empresas B2B",
+              "Could not load the B2B companies list"
+            )}
           </Typography>
           <Typography variant="body2">{loadError}</Typography>
         </Alert>
@@ -449,7 +549,10 @@ export default function EmpresasPage() {
       {coverageWarning && (
         <Alert severity="warning" sx={{ mb: 3 }}>
           <Typography variant="subtitle2" fontWeight={700}>
-            Listado incompleto: no pudimos leer todos los países
+            {t(
+              "Listado incompleto: no pudimos leer todos los países",
+              "Incomplete list: could not read all countries"
+            )}
           </Typography>
           <Typography variant="body2">{coverageWarning}</Typography>
         </Alert>
@@ -463,7 +566,7 @@ export default function EmpresasPage() {
           <Card elevation={0} sx={{ border: "1px solid", borderColor: "divider" }}>
             <CardContent>
               <Typography variant="caption" color="text.secondary">
-                Empresas Registradas
+                {t("Empresas Registradas", "Registered Companies")}
               </Typography>
               <Typography variant="h4" fontWeight={700} sx={{ mt: 0.5 }}>
                 {metricValue(companies.length)}
@@ -475,7 +578,7 @@ export default function EmpresasPage() {
           <Card elevation={0} sx={{ border: "1px solid", borderColor: "divider" }}>
             <CardContent>
               <Typography variant="caption" color="text.secondary">
-                Empresas Activas
+                {t("Empresas Activas", "Active Companies")}
               </Typography>
               <Typography variant="h4" fontWeight={700} color="success.main" sx={{ mt: 0.5 }}>
                 {metricValue(companies.filter((c) => c.status === "active").length)}
@@ -487,7 +590,7 @@ export default function EmpresasPage() {
           <Card elevation={0} sx={{ border: "1px solid", borderColor: "divider" }}>
             <CardContent>
               <Typography variant="caption" color="text.secondary">
-                Saldo Global por Cobrar
+                {t("Saldo Global por Cobrar", "Total Receivables Balance")}
               </Typography>
               <Typography variant="h4" fontWeight={700} color="primary.main" sx={{ mt: 0.5 }}>
                 {metricValue(
@@ -503,12 +606,15 @@ export default function EmpresasPage() {
       )}
 
       {/* Tabla con Búsqueda */}
-      <DashboardCard title="Directorio Corporativo">
+      <DashboardCard title={t("Directorio Corporativo", "Corporate Directory")}>
         <Box sx={{ mb: 2 }}>
           <TextField
             fullWidth
             size="small"
-            placeholder="Buscar por nombre comercial, razón social, NIT o contacto..."
+            placeholder={t(
+              "Buscar por nombre comercial, razón social, NIT o contacto...",
+              "Search by trade name, legal name, NIT or contact..."
+            )}
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             InputProps={{
@@ -535,7 +641,7 @@ export default function EmpresasPage() {
                 sx={{ mt: 2 }}
                 onClick={handleOpenCreate}
               >
-                Crear Primera Empresa
+                {t("Crear Primera Empresa", "Create First Company")}
               </Button>
             )}
           </Box>
@@ -544,14 +650,14 @@ export default function EmpresasPage() {
             <Table>
               <TableHead>
                 <TableRow>
-                  <TableCell>Empresa / Razón Social</TableCell>
-                  <TableCell>Plan y Esquema</TableCell>
+                  <TableCell>{t("Empresa / Razón Social", "Company / Legal Name")}</TableCell>
+                  <TableCell>{t("Plan y Esquema", "Plan & Scheme")}</TableCell>
                   <TableCell>NIT / NRC</TableCell>
-                  <TableCell>Contacto</TableCell>
-                  <TableCell>Condición de Pago</TableCell>
-                  <TableCell align="right">Saldo Pendiente</TableCell>
-                  <TableCell align="center">Estado</TableCell>
-                  <TableCell align="center">Acciones</TableCell>
+                  <TableCell>{t("Contacto", "Contact")}</TableCell>
+                  <TableCell>{t("Condición de Pago", "Payment Terms")}</TableCell>
+                  <TableCell align="right">{t("Saldo Pendiente", "Outstanding Balance")}</TableCell>
+                  <TableCell align="center">{t("Estado", "Status")}</TableCell>
+                  <TableCell align="center">{t("Acciones", "Actions")}</TableCell>
                 </TableRow>
               </TableHead>
               <TableBody>
@@ -590,7 +696,7 @@ export default function EmpresasPage() {
                     <TableCell>
                       <Typography variant="body2">{c.contactName}</Typography>
                       <Stack direction="row" spacing={0.5} alignItems="center">
-                        <Tooltip title="Teléfono">
+                        <Tooltip title={t("Teléfono", "Phone")}>
                           <IconPhone size={14} color="#64748B" />
                         </Tooltip>
                         <Typography variant="caption" color="text.secondary">
@@ -605,11 +711,16 @@ export default function EmpresasPage() {
                     </TableCell>
                     <TableCell>
                       <Typography variant="body2" sx={{ textTransform: "capitalize" }}>
-                        {c.paymentCondition === "cash" && "Efectivo"}
-                        {c.paymentCondition === "transfer" && "Transferencia"}
-                        {c.paymentCondition === "card" && "Tarjeta"}
-                        {c.paymentCondition === "credit_15" && "Crédito 15d"}
-                        {c.paymentCondition === "credit_30" && "Crédito 30d"}
+                        {c.paymentCondition === "cash" && t("Efectivo", "Cash")}
+                        {c.paymentCondition === "transfer" &&
+                          t("Transferencia", "Bank Transfer")}
+                        {c.paymentCondition === "card" && t("Tarjeta", "Card")}
+                        {(c.paymentCondition === "credit_15" ||
+                          c.paymentCondition === "credit15") &&
+                          t("Crédito 15d", "Net 15d")}
+                        {(c.paymentCondition === "credit_30" ||
+                          c.paymentCondition === "credit30") &&
+                          t("Crédito 30d", "Net 30d")}
                       </Typography>
                     </TableCell>
                     <TableCell align="right">
@@ -626,7 +737,12 @@ export default function EmpresasPage() {
                     </TableCell>
                     <TableCell align="center">
                       <Stack direction="row" spacing={0.5} justifyContent="center">
-                        <Tooltip title="Ver Detalle y Estado de Cuenta">
+                        <Tooltip
+                          title={t(
+                            "Ver Detalle y Estado de Cuenta",
+                            "View Details & Account Statement"
+                          )}
+                        >
                           <IconButton
                             size="small"
                             component={Link}
@@ -636,7 +752,7 @@ export default function EmpresasPage() {
                             <IconEye size={18} />
                           </IconButton>
                         </Tooltip>
-                        <Tooltip title="Editar Empresa">
+                        <Tooltip title={t("Editar Empresa", "Edit Company")}>
                           <IconButton
                             size="small"
                             onClick={() => handleOpenEdit(c)}
@@ -645,7 +761,12 @@ export default function EmpresasPage() {
                             <IconEdit size={18} />
                           </IconButton>
                         </Tooltip>
-                        <Tooltip title="Capacidades de Reserva (CF-74)">
+                        <Tooltip
+                          title={t(
+                            "Capacidades de Reserva (CF-74)",
+                            "Booking Capabilities (CF-74)"
+                          )}
+                        >
                           <IconButton
                             size="small"
                             onClick={() => handleOpenCapabilities(c)}
@@ -682,7 +803,7 @@ export default function EmpresasPage() {
       >
         <DialogTitle>
           <Typography variant="h6" fontWeight={700}>
-            Capacidades de Reserva (CF-74)
+            {t("Capacidades de Reserva (CF-74)", "Booking Capabilities (CF-74)")}
           </Typography>
           <Typography variant="caption" color="text.secondary">
             {capCompany?.tradeName}
@@ -701,7 +822,7 @@ export default function EmpresasPage() {
               label={
                 <Box>
                   <Typography variant="subtitle2" fontWeight={600}>
-                    Permitir Reservas Programadas
+                    {t("Permitir Reservas Programadas", "Allow Scheduled Bookings")}
                   </Typography>
                   <Typography variant="caption" color="text.secondary">
                     `allowsScheduledTrips` (D-23)
@@ -721,7 +842,7 @@ export default function EmpresasPage() {
               label={
                 <Box>
                   <Typography variant="subtitle2" fontWeight={600}>
-                    Permitir Viajes Inmediatos B2B
+                    {t("Permitir Viajes Inmediatos B2B", "Allow Immediate B2B Trips")}
                   </Typography>
                   <Typography variant="caption" color="text.secondary">
                     `allowsImmediateTrips` (CF-74 / D-18)
@@ -732,7 +853,10 @@ export default function EmpresasPage() {
 
             <Box>
               <Typography variant="caption" fontWeight={600}>
-                Anticipación Mínima de Reserva (minutos) *
+                {t(
+                  "Anticipación Mínima de Reserva (minutos) *",
+                  "Minimum Booking Lead Time (minutes) *"
+                )}
               </Typography>
               <TextField
                 fullWidth
@@ -740,19 +864,25 @@ export default function EmpresasPage() {
                 type="number"
                 value={capLeadMinutes}
                 onChange={(e) => setCapLeadMinutes(Number(e.target.value))}
-                helperText="Mínimo de anticipación exigido a la empresa (omisión 180 min)"
+                helperText={t(
+                  "Mínimo de anticipación exigido a la empresa (omisión 180 min)",
+                  "Minimum advance notice required for this company (default 180 min)"
+                )}
                 sx={{ mt: 0.5 }}
               />
             </Box>
 
             <Box>
               <Typography variant="caption" fontWeight={600}>
-                Motivo del Cambio (Opcional)
+                {t("Motivo del Cambio (Opcional)", "Reason for Change (Optional)")}
               </Typography>
               <TextField
                 fullWidth
                 size="small"
-                placeholder="Ej. Habilitación de viajes inmediatos bajo acuerdo piloto"
+                placeholder={t(
+                  "Ej. Habilitación de viajes inmediatos bajo acuerdo piloto",
+                  "E.g. Enabling immediate trips under pilot agreement"
+                )}
                 value={capReason}
                 onChange={(e) => setCapReason(e.target.value)}
                 sx={{ mt: 0.5 }}
@@ -761,14 +891,18 @@ export default function EmpresasPage() {
           </Stack>
         </DialogContent>
         <DialogActions sx={{ px: 3, py: 2 }}>
-          <Button onClick={() => setCapModalOpen(false)}>Cancelar</Button>
+          <Button onClick={() => setCapModalOpen(false)}>
+            {t("Cancelar", "Cancel")}
+          </Button>
           <Button
             variant="contained"
             color="primary"
             disabled={savingCap}
             onClick={handleSaveCapabilities}
           >
-            {savingCap ? "Guardando..." : "Guardar Capacidades"}
+            {savingCap
+              ? t("Guardando...", "Saving...")
+              : t("Guardar Capacidades", "Save Capabilities")}
           </Button>
         </DialogActions>
       </Dialog>
@@ -784,7 +918,10 @@ export default function EmpresasPage() {
           <Stack direction="row" spacing={1} alignItems="center">
             <IconInbox size={22} color="#5D87FF" />
             <Typography variant="h6" fontWeight={700}>
-              Solicitudes de Centros de Costo (`costCentreRequests` · CF-84)
+              {t(
+                "Solicitudes de Centros de Costo (`costCentreRequests` · CF-84)",
+                "Cost Center Requests (`costCentreRequests` · CF-84)"
+              )}
             </Typography>
           </Stack>
         </DialogTitle>
@@ -793,11 +930,14 @@ export default function EmpresasPage() {
             <TextField
               select
               size="small"
-              label="País de las solicitudes"
+              label={t("País de las solicitudes", "Requests country")}
               value={activeCountry}
               onChange={(e) => handleRequestsCountryChange(e.target.value)}
               sx={{ mb: 2, minWidth: 220 }}
-              helperText="Las solicitudes se leen y se resuelven en este país"
+              helperText={t(
+                "Las solicitudes se leen y se resuelven en este país",
+                "Requests are loaded and resolved in this country"
+              )}
             >
               {operatorCountries.map((countryCode) => (
                 <MenuItem key={countryCode} value={countryCode}>
@@ -811,7 +951,10 @@ export default function EmpresasPage() {
           ) : costCentreRequests.length === 0 ? (
             <Box sx={{ py: 4, textAlign: "center" }}>
               <Typography variant="body2" color="text.secondary">
-                No hay solicitudes de centros de costo pendientes de resolución.
+                {t(
+                  "No hay solicitudes de centros de costo pendientes de resolución.",
+                  "There are no pending cost center requests."
+                )}
               </Typography>
             </Box>
           ) : (
@@ -819,11 +962,11 @@ export default function EmpresasPage() {
               <Table size="small">
                 <TableHead>
                   <TableRow>
-                    <TableCell>Empresa / ID</TableCell>
-                    <TableCell>Nombre Propuesto</TableCell>
-                    <TableCell align="right">Techo Propuesto</TableCell>
-                    <TableCell>Solicitado Por</TableCell>
-                    <TableCell align="center">Acciones</TableCell>
+                    <TableCell>{t("Empresa / ID", "Company / ID")}</TableCell>
+                    <TableCell>{t("Nombre Propuesto", "Proposed Name")}</TableCell>
+                    <TableCell align="right">{t("Techo Propuesto", "Proposed Cap")}</TableCell>
+                    <TableCell>{t("Solicitado Por", "Requested By")}</TableCell>
+                    <TableCell align="center">{t("Acciones", "Actions")}</TableCell>
                   </TableRow>
                 </TableHead>
                 <TableBody>
@@ -841,7 +984,7 @@ export default function EmpresasPage() {
                       <TableCell align="right">
                         {req.proposedBudgetLimit !== undefined && req.proposedBudgetLimit !== null
                           ? `$${Number(req.proposedBudgetLimit).toFixed(2)} USD`
-                          : "SIN LÍMITE"}
+                          : t("SIN LÍMITE", "UNLIMITED")}
                       </TableCell>
                       <TableCell>
                         <Typography variant="caption" color="text.secondary">
@@ -857,7 +1000,7 @@ export default function EmpresasPage() {
                             startIcon={<IconCheck size={14} />}
                             onClick={() => handleApproveRequest(req)}
                           >
-                            Aprobar
+                            {t("Aprobar", "Approve")}
                           </Button>
                           <Button
                             size="small"
@@ -870,7 +1013,7 @@ export default function EmpresasPage() {
                               setRejectModalOpen(true);
                             }}
                           >
-                            Rechazar
+                            {t("Rechazar", "Reject")}
                           </Button>
                         </Stack>
                       </TableCell>
@@ -882,7 +1025,9 @@ export default function EmpresasPage() {
           )}
         </DialogContent>
         <DialogActions sx={{ px: 3, py: 2 }}>
-          <Button onClick={() => setRequestsModalOpen(false)}>Cerrar</Button>
+          <Button onClick={() => setRequestsModalOpen(false)}>
+            {t("Cerrar", "Close")}
+          </Button>
         </DialogActions>
       </Dialog>
 
@@ -893,29 +1038,39 @@ export default function EmpresasPage() {
         maxWidth="xs"
         fullWidth
       >
-        <DialogTitle>Rechazar Solicitud de Centro de Costo</DialogTitle>
+        <DialogTitle>
+          {t("Rechazar Solicitud de Centro de Costo", "Reject Cost Center Request")}
+        </DialogTitle>
         <DialogContent dividers>
           <Typography variant="body2" color="text.secondary" sx={{ mb: 1.5 }}>
-            El backend exige un motivo explícito para rechazar una solicitud (CF-84).
+            {t(
+              "El backend exige un motivo explícito para rechazar una solicitud (CF-84).",
+              "The backend requires an explicit reason to reject a request (CF-84)."
+            )}
           </Typography>
           <TextField
             fullWidth
             required
             multiline
             rows={3}
-            placeholder="Motivo del rechazo (ej. Presupuesto fiscal corporativo no asignado)..."
+            placeholder={t(
+              "Motivo del rechazo (ej. Presupuesto fiscal corporativo no asignado)...",
+              "Rejection reason (e.g. Corporate fiscal budget not allocated)..."
+            )}
             value={rejectionReason}
             onChange={(e) => setRejectionReason(e.target.value)}
           />
         </DialogContent>
         <DialogActions sx={{ px: 3, py: 2 }}>
-          <Button onClick={() => setRejectModalOpen(false)}>Cancelar</Button>
+          <Button onClick={() => setRejectModalOpen(false)}>
+            {t("Cancelar", "Cancel")}
+          </Button>
           <Button
             variant="contained"
             color="error"
             onClick={handleRejectRequest}
           >
-            Confirmar Rechazo
+            {t("Confirmar Rechazo", "Confirm Rejection")}
           </Button>
         </DialogActions>
       </Dialog>

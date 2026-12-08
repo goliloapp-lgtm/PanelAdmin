@@ -30,10 +30,10 @@ export function shiftWeekUtcMs(weekStartMs: number, deltaWeeks: number): number 
 /**
  * Formatea una ventana semanal UTC de lunes a domingo (inclusive).
  */
-export function formatUtcWeekRange(weekStartMs: number): string {
+export function formatUtcWeekRange(weekStartMs: number, isEn = false): string {
   const start = new Date(weekStartMs);
   const end = new Date(weekStartMs + 6 * 24 * 60 * 60 * 1000);
-  const fmt = new Intl.DateTimeFormat("es-SV", {
+  const fmt = new Intl.DateTimeFormat(isEn ? "en-US" : "es-SV", {
     day: "2-digit",
     month: "short",
     year: "numeric",
@@ -56,23 +56,32 @@ export interface SettlementPaymentValidationInput {
  */
 export function validateSettlementPaymentInput(
   input: SettlementPaymentValidationInput,
-  remaining: number
+  remaining: number,
+  isEn = false
 ): string | null {
   if (input.method !== "cash" && input.method !== "transfer") {
-    return "Selecciona un método de pago válido (efectivo o transferencia).";
+    return isEn
+      ? "Select a valid payment method (cash or bank transfer)."
+      : "Selecciona un método de pago válido (efectivo o transferencia).";
   }
   if (!Number.isFinite(input.amount) || input.amount <= 0) {
-    return "El monto debe ser mayor a 0.";
+    return isEn ? "Amount must be greater than 0." : "El monto debe ser mayor a 0.";
   }
   if (input.amount > remaining + 0.001) {
-    return `El monto (${input.amount.toFixed(2)}) supera el saldo pendiente (${remaining.toFixed(2)}).`;
+    return isEn
+      ? `Amount (${input.amount.toFixed(2)}) exceeds remaining balance (${remaining.toFixed(2)}).`
+      : `El monto (${input.amount.toFixed(2)}) supera el saldo pendiente (${remaining.toFixed(2)}).`;
   }
   const ref = (input.reference || "").trim();
   if (!ref) {
-    return "La referencia del comprobante o caja es obligatoria.";
+    return isEn
+      ? "Payment or cash receipt reference is required."
+      : "La referencia del comprobante o caja es obligatoria.";
   }
   if (ref.includes("/")) {
-    return "La referencia no puede contener el carácter '/'.";
+    return isEn
+      ? "Reference cannot contain the '/' character."
+      : "La referencia no puede contener el carácter '/'.";
   }
   return null;
 }
@@ -100,18 +109,18 @@ export function formatMoney(
   return `${prefix}${safeAmount.toFixed(safeDecimals)}`;
 }
 
-export function formatEpochDate(ms?: number | null): string {
+export function formatEpochDate(ms?: number | null, isEn = false): string {
   if (typeof ms !== "number" || !Number.isFinite(ms) || ms <= 0) return "—";
-  return new Intl.DateTimeFormat("es-SV", {
+  return new Intl.DateTimeFormat(isEn ? "en-US" : "es-SV", {
     day: "2-digit",
     month: "short",
     year: "numeric",
   }).format(new Date(ms));
 }
 
-export function formatEpochDateTime(ms?: number | null): string {
+export function formatEpochDateTime(ms?: number | null, isEn = false): string {
   if (typeof ms !== "number" || !Number.isFinite(ms) || ms <= 0) return "—";
-  return new Intl.DateTimeFormat("es-SV", {
+  return new Intl.DateTimeFormat(isEn ? "en-US" : "es-SV", {
     day: "2-digit",
     month: "short",
     year: "numeric",

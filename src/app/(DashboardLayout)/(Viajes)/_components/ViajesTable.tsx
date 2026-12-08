@@ -1,3 +1,5 @@
+'use client';
+
 import React, { useState, useEffect, useMemo } from 'react';
 import { getFirestore, collection, query, where, onSnapshot } from 'firebase/firestore';
 import { firebaseApp } from '@/utils/firebase';
@@ -19,6 +21,7 @@ import {
 } from '@mui/material';
 import { IconSearch } from '@tabler/icons-react';
 import DashboardCard from '@/app/(DashboardLayout)//components/shared/DashboardCard';
+import { useLanguage } from '@/contexts/LanguageContext';
 
 export interface Trip {
     address: string;
@@ -50,6 +53,7 @@ export interface TripWithCustomerInfo extends Trip {
 type Order = 'asc' | 'desc';
 
 const ViajesTable = () => {
+    const { isEn, t } = useLanguage();
     const [trips, setTrips] = useState<TripWithCustomerInfo[]>([]);
     const [loading, setLoading] = useState(true);
     const [order, setOrder] = useState<Order>('desc');
@@ -128,7 +132,7 @@ const ViajesTable = () => {
                             farePriceCents,
                             paymentStatus,
                             updatedAt: getTimestamp(trip),
-                            customerName: userData?.firstName || trip.passengerName || 'Pasajero',
+                            customerName: userData?.firstName || trip.passengerName || '',
                             customerLastName: userData?.lastName || '',
                         };
                     })
@@ -188,16 +192,16 @@ const ViajesTable = () => {
     );
 
     if (loading) {
-        return <Typography>Cargando viajes...</Typography>;
+        return <Typography>{t("Cargando viajes...", "Loading trips...")}</Typography>;
     }
 
     return (
         <>
             <DashboardCard 
-                title="Historial de Viajes Completados"
+                title={t("Historial de Viajes Completados", "Completed Trips History")}
                 action={
                     <TextField
-                        placeholder="Buscar por ID o cliente..."
+                        placeholder={t("Buscar por ID o cliente...", "Search by ID or client...")}
                         size="small"
                         value={searchTerm}
                         onChange={handleSearchChange}
@@ -216,7 +220,7 @@ const ViajesTable = () => {
             >
                 <Box sx={{ overflow: 'auto', width: { xs: '280px', sm: 'auto' } }}>
                     <Table
-                        aria-label="simple table"
+                        aria-label={t("tabla de viajes completados", "completed trips table")}
                         sx={{
                             whiteSpace: "nowrap",
                             mt: 2
@@ -226,12 +230,12 @@ const ViajesTable = () => {
                             <TableRow>
                                 <TableCell>
                                     <Typography variant="subtitle2" fontWeight={600}>
-                                        ID del Viaje
+                                        {t("ID del Viaje", "Trip ID")}
                                     </Typography>
                                 </TableCell>
                                 <TableCell>
                                     <Typography variant="subtitle2" fontWeight={600}>
-                                        Cliente
+                                        {t("Cliente", "Client")}
                                     </Typography>
                                 </TableCell>
                                 <TableCell>
@@ -241,13 +245,13 @@ const ViajesTable = () => {
                                         onClick={() => handleRequestSort('farePriceCents')}
                                     >
                                         <Typography variant="subtitle2" fontWeight={600}>
-                                            Precio
+                                            {t("Precio", "Price")}
                                         </Typography>
                                     </TableSortLabel>
                                 </TableCell>
                                 <TableCell>
                                     <Typography variant="subtitle2" fontWeight={600}>
-                                        Método de Pago
+                                        {t("Método de Pago", "Payment Method")}
                                     </Typography>
                                 </TableCell>
                                 <TableCell>
@@ -257,60 +261,74 @@ const ViajesTable = () => {
                                         onClick={() => handleRequestSort('updatedAt')}
                                     >
                                         <Typography variant="subtitle2" fontWeight={600}>
-                                            Fecha
+                                            {t("Fecha", "Date")}
                                         </Typography>
                                     </TableSortLabel>
                                 </TableCell>
                             </TableRow>
                         </TableHead>
                         <TableBody>
-                            {visibleRows.map((trip) => (
-                                <TableRow key={trip.id}>
-                                    <TableCell>
-                                        <Typography variant="subtitle2" fontWeight={400}>
-                                            {trip.id}
-                                        </Typography>
-                                    </TableCell>
-                                    <TableCell>
-                                        <Typography color="textSecondary" variant="subtitle2" fontWeight={400}>
-                                            {trip.customerName} {trip.customerLastName}
-                                        </Typography>
-                                    </TableCell>
-                                    <TableCell>
-                                        <Typography variant="subtitle2" fontWeight={600}>
-                                            ${(trip.farePriceCents / 100).toFixed(2)}
-                                        </Typography>
-                                    </TableCell>
-                                    <TableCell>
-                                        {trip.paymentMethod ? (
-                                            <Chip
-                                                label={trip.paymentMethod.toLowerCase() === 'cash' ? 'EFECTIVO' : 'TARJETA'}
-                                                color={trip.paymentMethod.toLowerCase() === 'cash' ? 'success' : 'primary'}
-                                                size="small"
-                                                sx={{
-                                                    fontWeight: 600,
-                                                    borderRadius: '6px',
-                                                }}
-                                            />
-                                        ) : (
-                                            <Chip
-                                                label="N/A"
-                                                variant="outlined"
-                                                size="small"
-                                                sx={{
-                                                    color: 'text.secondary',
-                                                    borderColor: 'divider',
-                                                }}
-                                            />
-                                        )}
-                                    </TableCell>
-                                     <TableCell>
-                                        <Typography variant="subtitle2">
-                                            {new Date(trip.updatedAt).toLocaleString()}
+                            {visibleRows.length === 0 ? (
+                                <TableRow>
+                                    <TableCell colSpan={5} align="center" sx={{ py: 4 }}>
+                                        <Typography color="textSecondary" variant="body2">
+                                            {searchTerm
+                                                ? t("No se encontraron viajes que coincidan con la búsqueda.", "No trips found matching your search.")
+                                                : t("No hay viajes completados registrados.", "No completed trips recorded.")}
                                         </Typography>
                                     </TableCell>
                                 </TableRow>
-                            ))}
+                            ) : (
+                                visibleRows.map((trip) => (
+                                    <TableRow key={trip.id}>
+                                        <TableCell>
+                                            <Typography variant="subtitle2" fontWeight={400}>
+                                                {trip.id}
+                                            </Typography>
+                                        </TableCell>
+                                        <TableCell>
+                                            <Typography color="textSecondary" variant="subtitle2" fontWeight={400}>
+                                                {trip.customerName
+                                                    ? `${trip.customerName} ${trip.customerLastName || ''}`.trim()
+                                                    : t("Pasajero", "Passenger")}
+                                            </Typography>
+                                        </TableCell>
+                                        <TableCell>
+                                            <Typography variant="subtitle2" fontWeight={600}>
+                                                ${(trip.farePriceCents / 100).toFixed(2)}
+                                            </Typography>
+                                        </TableCell>
+                                        <TableCell>
+                                            {trip.paymentMethod ? (
+                                                <Chip
+                                                    label={trip.paymentMethod.toLowerCase() === 'cash' ? t('EFECTIVO', 'CASH') : t('TARJETA', 'CARD')}
+                                                    color={trip.paymentMethod.toLowerCase() === 'cash' ? 'success' : 'primary'}
+                                                    size="small"
+                                                    sx={{
+                                                        fontWeight: 600,
+                                                        borderRadius: '6px',
+                                                    }}
+                                                />
+                                            ) : (
+                                                <Chip
+                                                    label="N/A"
+                                                    variant="outlined"
+                                                    size="small"
+                                                    sx={{
+                                                        color: 'text.secondary',
+                                                        borderColor: 'divider',
+                                                    }}
+                                                />
+                                            )}
+                                        </TableCell>
+                                         <TableCell>
+                                            <Typography variant="subtitle2">
+                                                {new Date(trip.updatedAt).toLocaleString(isEn ? 'en-US' : 'es-SV')}
+                                            </Typography>
+                                        </TableCell>
+                                    </TableRow>
+                                ))
+                            )}
                         </TableBody>
                     </Table>
                 </Box>
@@ -322,6 +340,12 @@ const ViajesTable = () => {
                     page={page}
                     onPageChange={handleChangePage}
                     onRowsPerPageChange={handleChangeRowsPerPage}
+                    labelRowsPerPage={t("Filas por página:", "Rows per page:")}
+                    labelDisplayedRows={({ from, to, count }) =>
+                        isEn
+                            ? `${from}–${to} of ${count !== -1 ? count : `more than ${to}`}`
+                            : `${from}–${to} de ${count !== -1 ? count : `más de ${to}`}`
+                    }
                 />
             </DashboardCard>
         </>

@@ -84,7 +84,7 @@ const CATEGORY_CONFIG: Record<
 };
 
 const B2BFlotaInventoryPage = () => {
-  const { isEn } = useLanguage();
+  const { isEn, t } = useLanguage();
   const [vehicles, setVehicles] = useState<B2BVehicle[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -160,12 +160,21 @@ const B2BFlotaInventoryPage = () => {
     setSavingStatus(true);
     try {
       await updateB2BVehicle(selectedVehicle.id, { status: statusDraft });
-      toast.success("Estado de la unidad actualizado correctamente.");
+      toast.success(
+        t(
+          "Estado de la unidad actualizado correctamente.",
+          "Vehicle status updated successfully."
+        )
+      );
       setSelectedVehicle(null);
     } catch (err: any) {
       const msg = formatFriendlyError(
         err,
-        "No se pudo actualizar el estado del vehículo en este momento."
+        t(
+          "No se pudo actualizar el estado del vehículo en este momento.",
+          "Could not update vehicle status at this time."
+        ),
+        isEn
       );
       setError(msg);
       toast.error(msg);
@@ -282,7 +291,7 @@ const B2BFlotaInventoryPage = () => {
                       {kpis.suv}
                     </Typography>
                     <Typography variant="caption" color="textSecondary">
-                      Tarifa del país o negociada
+                      {t("Tarifa del país o negociada", "Country or negotiated rate")}
                     </Typography>
                   </Box>
                   <IconCar size={34} color="#1976d2" />
@@ -303,7 +312,7 @@ const B2BFlotaInventoryPage = () => {
                       {kpis.pickup}
                     </Typography>
                     <Typography variant="caption" color="textSecondary">
-                      Tarifa del país o negociada
+                      {t("Tarifa del país o negociada", "Country or negotiated rate")}
                     </Typography>
                   </Box>
                   <IconTruck size={34} color="#49BEFF" />
@@ -324,7 +333,7 @@ const B2BFlotaInventoryPage = () => {
                       {kpis.microbus}
                     </Typography>
                     <Typography variant="caption" color="textSecondary">
-                      Tarifa del país o negociada
+                      {t("Tarifa del país o negociada", "Country or negotiated rate")}
                     </Typography>
                   </Box>
                   <IconBus size={34} color="#FFAE1F" />
@@ -498,7 +507,7 @@ const B2BFlotaInventoryPage = () => {
                               <IconIdBadge2 size={17} color="#0284c7" />
                               <Box>
                                 <Typography variant="body2" fontWeight={600}>
-                                  {vehicle.registrationNumber || "TC-SV-VIGENTE"}
+                                  {vehicle.registrationNumber || t("TC-SV-VIGENTE", "VMT-SV-ACTIVE")}
                                 </Typography>
                                 <Typography variant="caption" color="textSecondary">
                                   {isEn ? "Expires:" : "Vence:"}{" "}
@@ -530,7 +539,7 @@ const B2BFlotaInventoryPage = () => {
 
                           <TableCell>
                             <Typography variant="body2" fontWeight={600}>
-                              ${tariff.ratePerKm.toFixed(2)} / km · Mín. $
+                              ${tariff.ratePerKm.toFixed(2)} / km · {t("Mín.", "Min.")} $
                               {tariff.minFare.toFixed(2)}
                             </Typography>
                           </TableCell>

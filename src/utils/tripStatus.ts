@@ -27,18 +27,19 @@ export const TERMINAL_STATUSES: readonly B2BRequestStatus[] = [
 export interface LifecycleStep {
   status: B2BRequestStatus;
   label: string;
+  labelEn: string;
 }
 
 export const LIFECYCLE_STEPS: readonly LifecycleStep[] = [
-  { status: "requested", label: "Solicitada" },
-  { status: "seeking_driver", label: "Buscando Conductor" },
-  { status: "confirmed", label: "Confirmada" },
-  { status: "assigned", label: "Conductor Asignado" },
-  { status: "enRoute", label: "En Camino al Origen" },
-  { status: "driverArrived", label: "Conductor en Punto" },
-  { status: "inService", label: "En Curso (Viajando)" },
-  { status: "arrived", label: "Llegada a Destino" },
-  { status: "completed", label: "Completado" },
+  { status: "requested", label: "Solicitada", labelEn: "Requested" },
+  { status: "seeking_driver", label: "Buscando Conductor", labelEn: "Finding Driver" },
+  { status: "confirmed", label: "Confirmada", labelEn: "Confirmed" },
+  { status: "assigned", label: "Conductor Asignado", labelEn: "Driver Assigned" },
+  { status: "enRoute", label: "En Camino al Origen", labelEn: "En Route to Pickup" },
+  { status: "driverArrived", label: "Conductor en Punto", labelEn: "Driver Arrived" },
+  { status: "inService", label: "En Curso (Viajando)", labelEn: "In Service (En Route)" },
+  { status: "arrived", label: "Llegada a Destino", labelEn: "Arrived at Destination" },
+  { status: "completed", label: "Completado", labelEn: "Completed" },
 ];
 
 export function mapRawTripStatus(rawStatus: string | null | undefined): B2BRequestStatus {

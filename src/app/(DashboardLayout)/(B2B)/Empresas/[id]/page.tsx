@@ -39,18 +39,21 @@ import CompanyBalanceCard from "../../_components/CompanyBalanceCard";
 import CostCenterManager from "../../_components/CostCenterManager";
 import CompanyForm from "../../_components/CompanyForm";
 import toast from "react-hot-toast";
+import { useLanguage } from "@/contexts/LanguageContext";
+import { formatFriendlyError } from "@/utils/friendlyError";
 
 export default function EmpresaDetailPage() {
+  const { isEn, t } = useLanguage();
   const params = useParams();
   const companyId = params?.id as string;
 
   const [company, setCompany] = useState<B2BCompany | null>(null);
   // País del path del que se leyó la empresa. Manda en TODA lectura y escritura
   // de esta pantalla: la empresa puede vivir en cualquiera de los países donde
-  // opera la cuenta, no en un `sv` fijo, y el servicio no adivina el país.
+  // opera la cuenta, no en un país fijo, y el servicio no adivina el país.
   const [companyCountry, setCompanyCountry] = useState<string>("");
   // Empresa que no está en ninguno de los países del operador (o cuenta sin
-  // países declarados): se explica el caso en pantalla, sin caer a `sv`.
+  // países declarados): se explica el caso en pantalla, sin caer a un país fijo.
   const [scopeMessage, setScopeMessage] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [openEditModal, setOpenEditModal] = useState(false);
@@ -67,7 +70,10 @@ export default function EmpresaDetailPage() {
         setCompany(null);
         setCompanyCountry("");
         setScopeMessage(
-          "Tu cuenta no declara países donde operar. Pide a un administrador que asigne tu país para ver las empresas."
+          t(
+            "Tu cuenta no declara países donde operar. Pide a un administrador que asigne tu país para ver las empresas.",
+            "Your account does not declare operating countries. Ask an administrator to assign your country to view companies."
+          )
         );
         return;
       }
@@ -88,10 +94,13 @@ export default function EmpresaDetailPage() {
       if (!resolvedCompany) {
         setCompany(null);
         setCompanyCountry("");
+        const countriesLabel = operatingCountries
+          .map((countryCode) => countryCode.toUpperCase())
+          .join(", ");
         setScopeMessage(
-          `La empresa ${companyId} no existe o no está en los países donde operás (${operatingCountries
-            .map((countryCode) => countryCode.toUpperCase())
-            .join(", ")}).`
+          isEn
+            ? `Company ${companyId} does not exist or is not in your operating countries (${countriesLabel}).`
+            : `La empresa ${companyId} no existe o no está en los países donde operás (${countriesLabel}).`
         );
         return;
       }
@@ -103,7 +112,12 @@ export default function EmpresaDetailPage() {
       console.error("Error fetching company:", err);
       setCompany(null);
       setCompanyCountry("");
-      setScopeMessage("No pudimos cargar los datos de la empresa.");
+      setScopeMessage(
+        t(
+          "No pudimos cargar los datos de la empresa.",
+          "Could not load company details."
+        )
+      );
     } finally {
       setLoading(false);
     }
@@ -113,25 +127,36 @@ export default function EmpresaDetailPage() {
     if (companyId) {
       fetchCompany();
     }
-  }, [companyId]);
+  }, [companyId, isEn]);
 
   const handleUpdate = async (
     data: Omit<B2BCompany, "id" | "createdAt" | "updatedAt">
   ) => {
-    // Sin país resuelto no se escribe: el servicio completaría `sv` y esta
+    // Sin país resuelto no se escribe: el servicio usaría el default y esta
     // pantalla nunca escribe en una ruta que no leyó.
     if (!companyCountry) {
-      toast.error("No se pudo determinar el país de la empresa.");
+      toast.error(
+        t(
+          "No se pudo determinar el país de la empresa.",
+          "Could not determine the company's country."
+        )
+      );
       throw new Error("country-not-resolved");
     }
     try {
       // El país resuelto viaja en la escritura: los datos del formulario no
       // deciden sobre qué ruta se escribe.
       await updateB2BCompany(companyId, data, companyCountry);
-      toast.success("Empresa actualizada");
+      toast.success(t("Empresa actualizada", "Company updated"));
       fetchCompany();
     } catch (err) {
-      toast.error("Error al actualizar empresa");
+      toast.error(
+        formatFriendlyError(
+          err,
+          t("Error al actualizar empresa", "Error updating company"),
+          isEn
+        )
+      );
       throw err;
     }
   };
@@ -149,8 +174,14 @@ export default function EmpresaDetailPage() {
   if (scopeMessage) {
     return (
       <PageContainer
-        title="Empresa no disponible | Detalle Empresa B2B"
-        description="Perfil corporativo, datos fiscales y centros de costo"
+        title={t(
+          "Empresa no disponible | Detalle Empresa B2B",
+          "Company Unavailable | B2B Company Details"
+        )}
+        description={t(
+          "Perfil corporativo, datos fiscales y centros de costo",
+          "Corporate profile, tax details, and cost centers"
+        )}
       >
         <Alert severity="warning" sx={{ mb: 3 }}>
           {scopeMessage}
@@ -161,7 +192,7 @@ export default function EmpresaDetailPage() {
           startIcon={<IconArrowLeft size={18} />}
           color="inherit"
         >
-          Volver a Empresas
+          {t("Volver a Empresas", "Back to Companies")}
         </Button>
       </PageContainer>
     );
@@ -171,8 +202,15 @@ export default function EmpresaDetailPage() {
 
   return (
     <PageContainer
-      title={`${company.tradeName} | Detalle Empresa B2B`}
-      description="Perfil corporativo, datos fiscales y centros de costo"
+      title={
+        isEn
+          ? `${company.tradeName} | B2B Company Details`
+          : `${company.tradeName} | Detalle Empresa B2B`
+      }
+      description={t(
+        "Perfil corporativo, datos fiscales y centros de costo",
+        "Corporate profile, tax details, and cost centers"
+      )}
     >
       {/* Botón Volver y Header */}
       <Box sx={{ mb: 3 }}>
@@ -183,7 +221,7 @@ export default function EmpresaDetailPage() {
           sx={{ mb: 2 }}
           color="inherit"
         >
-          Volver a Empresas
+          {t("Volver a Empresas", "Back to Companies")}
         </Button>
 
         <Stack
@@ -209,7 +247,7 @@ export default function EmpresaDetailPage() {
             startIcon={<IconEdit size={18} />}
             onClick={() => setOpenEditModal(true)}
           >
-            Editar Empresa
+            {t("Editar Empresa", "Edit Company")}
           </Button>
         </Stack>
       </Box>
@@ -223,13 +261,13 @@ export default function EmpresaDetailPage() {
             <Card elevation={0} sx={{ border: "1px solid", borderColor: "divider" }}>
               <CardContent>
                 <Typography variant="h6" fontWeight={600} sx={{ mb: 2 }}>
-                  Información Fiscal y Contacto
+                  {t("Información Fiscal y Contacto", "Tax & Contact Information")}
                 </Typography>
 
                 <Grid container spacing={2}>
                   <Grid size={{ xs: 12, sm: 6 }}>
                     <Typography variant="caption" color="text.secondary">
-                      NIT El Salvador
+                      {t("NIT El Salvador", "El Salvador NIT")}
                     </Typography>
                     <Typography variant="body1" fontWeight={600}>
                       {company.nit}
@@ -238,7 +276,7 @@ export default function EmpresaDetailPage() {
 
                   <Grid size={{ xs: 12, sm: 6 }}>
                     <Typography variant="caption" color="text.secondary">
-                      NRC (Registro Contribuyente)
+                      {t("NRC (Registro Contribuyente)", "NRC (Taxpayer Registry)")}
                     </Typography>
                     <Typography variant="body1" fontWeight={600}>
                       {company.nrc}
@@ -251,7 +289,7 @@ export default function EmpresaDetailPage() {
 
                   <Grid size={{ xs: 12, sm: 6 }}>
                     <Typography variant="caption" color="text.secondary">
-                      Contacto Autorizado
+                      {t("Contacto Autorizado", "Authorized Contact")}
                     </Typography>
                     <Typography variant="body1" fontWeight={500}>
                       {company.contactName}
@@ -260,7 +298,7 @@ export default function EmpresaDetailPage() {
 
                   <Grid size={{ xs: 12, sm: 6 }}>
                     <Typography variant="caption" color="text.secondary">
-                      Correo Electrónico
+                      {t("Correo Electrónico", "Email Address")}
                     </Typography>
                     <Stack direction="row" spacing={0.5} alignItems="center">
                       <IconMail size={16} color="#64748B" />
@@ -270,7 +308,7 @@ export default function EmpresaDetailPage() {
 
                   <Grid size={{ xs: 12, sm: 6 }}>
                     <Typography variant="caption" color="text.secondary">
-                      Teléfono
+                      {t("Teléfono", "Phone")}
                     </Typography>
                     <Stack direction="row" spacing={0.5} alignItems="center">
                       <IconPhone size={16} color="#64748B" />
@@ -280,7 +318,7 @@ export default function EmpresaDetailPage() {
 
                   <Grid size={{ xs: 12, sm: 6 }}>
                     <Typography variant="caption" color="text.secondary">
-                      WhatsApp Operativo
+                      {t("WhatsApp Operativo", "Operational WhatsApp")}
                     </Typography>
                     <Stack direction="row" spacing={0.5} alignItems="center">
                       <IconBrandWhatsapp size={16} color="#22C55E" />
@@ -290,7 +328,7 @@ export default function EmpresaDetailPage() {
 
                   <Grid size={{ xs: 12 }}>
                     <Typography variant="caption" color="text.secondary">
-                      Dirección Fiscal / Operativa
+                      {t("Dirección Fiscal / Operativa", "Tax / Operational Address")}
                     </Typography>
                     <Stack direction="row" spacing={0.5} alignItems="flex-start" sx={{ mt: 0.5 }}>
                       <IconMapPin size={16} color="#64748B" style={{ marginTop: 2 }} />
@@ -319,7 +357,7 @@ export default function EmpresaDetailPage() {
             <Card elevation={0} sx={{ border: "1px solid", borderColor: "divider" }}>
               <CardContent>
                 <Typography variant="h6" fontWeight={600} sx={{ mb: 1.5 }}>
-                  Operaciones Rápidas
+                  {t("Operaciones Rápidas", "Quick Actions")}
                 </Typography>
                 <Stack spacing={1.5}>
                   <Button
@@ -328,7 +366,7 @@ export default function EmpresaDetailPage() {
                     component={Link}
                     href={`/Solicitudes/nueva?companyId=${company.id}`}
                   >
-                    Nueva Solicitud para esta Empresa
+                    {t("Nueva Solicitud para esta Empresa", "New Request for This Company")}
                   </Button>
                   <Button
                     variant="outlined"
@@ -336,7 +374,7 @@ export default function EmpresaDetailPage() {
                     component={Link}
                     href={`/Facturacion?companyId=${company.id}`}
                   >
-                    Ver Facturas de la Empresa
+                    {t("Ver Facturas de la Empresa", "View Company Invoices")}
                   </Button>
                 </Stack>
               </CardContent>

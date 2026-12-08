@@ -19,6 +19,7 @@ import {
 import { IconSearch } from '@tabler/icons-react';
 import DashboardCard from '@/app/(DashboardLayout)//components/shared/DashboardCard';
 import EditPassengerModal from '../../components/dashboard/EditPassengerModal';
+import { useLanguage } from '@/contexts/LanguageContext';
 
 export interface Passenger {
     id: string;
@@ -33,6 +34,7 @@ export interface Passenger {
 type Order = 'asc' | 'desc';
 
 const ListOffPassengers = () => {
+    const { t } = useLanguage();
     const [passengers, setPassengers] = useState<Passenger[]>([]);
     const [loading, setLoading] = useState(true);
     const [selectedPassenger, setSelectedPassenger] = useState<Passenger | null>(null);
@@ -150,17 +152,17 @@ const ListOffPassengers = () => {
     );
 
     if (loading) {
-        return <Typography>Cargando pasajeros...</Typography>;
+        return <Typography>{t("Cargando pasajeros...", "Loading passengers...")}</Typography>;
     }
 
 
     return (
         <>
             <DashboardCard 
-                title="Pasajeros no activos"
+                title={t("Pasajeros no activos", "Inactive Passengers")}
                 action={
                     <TextField
-                        placeholder="Buscar por nombre o email..."
+                        placeholder={t("Buscar por nombre o email...", "Search by name or email...")}
                         size="small"
                         value={searchTerm}
                         onChange={handleSearchChange}
@@ -179,7 +181,7 @@ const ListOffPassengers = () => {
             >
                 <Box sx={{ overflow: 'auto', width: { xs: '280px', sm: 'auto' } }}>
                     <Table
-                        aria-label="simple table"
+                        aria-label={t("tabla de pasajeros inactivos", "inactive passengers table")}
                         sx={{
                             whiteSpace: "nowrap",
                             mt: 2
@@ -194,7 +196,7 @@ const ListOffPassengers = () => {
                                         onClick={() => handleRequestSort('email')}
                                     >
                                         <Typography variant="subtitle2" fontWeight={600}>
-                                            Email
+                                            {t("Email", "Email")}
                                         </Typography>
                                     </TableSortLabel>
                                 </TableCell>
@@ -205,7 +207,7 @@ const ListOffPassengers = () => {
                                         onClick={() => handleRequestSort('firstName')}
                                     >
                                         <Typography variant="subtitle2" fontWeight={600}>
-                                            Nombre
+                                            {t("Nombre", "First Name")}
                                         </Typography>
                                     </TableSortLabel>
                                 </TableCell>
@@ -216,62 +218,74 @@ const ListOffPassengers = () => {
                                         onClick={() => handleRequestSort('lastName')}
                                     >
                                         <Typography variant="subtitle2" fontWeight={600}>
-                                            Apellido
+                                            {t("Apellido", "Last Name")}
                                         </Typography>
                                     </TableSortLabel>
                                 </TableCell>
                                 <TableCell>
                                     <Typography variant="subtitle2" fontWeight={600}>
-                                        Teléfono
+                                        {t("Teléfono", "Phone")}
                                     </Typography>
                                 </TableCell>
                                 <TableCell align="right">
                                     <Typography variant="subtitle2" fontWeight={600}>
-                                        Acciones
+                                        {t("Acciones", "Actions")}
                                     </Typography>
                                 </TableCell>
                             </TableRow>
                         </TableHead>
                         <TableBody>
-                            {visibleRows.map((passenger) => (
-                                <TableRow key={passenger.id}>
-                                    <TableCell>
-                                        <Typography color="textSecondary" variant="subtitle2" fontWeight={400}>
-                                            {passenger.email}
+                            {visibleRows.length === 0 ? (
+                                <TableRow>
+                                    <TableCell colSpan={5} align="center">
+                                        <Typography variant="subtitle1" sx={{ py: 3, color: 'text.secondary' }}>
+                                            {searchTerm.trim()
+                                                ? t("No se encontraron pasajeros con ese criterio", "No passengers found matching that search")
+                                                : t("No hay pasajeros inactivos registrados", "No inactive passengers registered")}
                                         </Typography>
-                                    </TableCell>
-                                    <TableCell>
-                                        <Box
-                                            sx={{
-                                                display: "flex",
-                                                alignItems: "center",
-                                            }}
-                                        >
-                                            <Box>
-                                                <Typography variant="subtitle2" fontWeight={600}>
-                                                    {passenger.firstName}
-                                                </Typography>
-
-                                            </Box>
-                                        </Box>
-                                    </TableCell>
-                                    <TableCell>
-                                        <Typography color="textSecondary" variant="subtitle2" fontWeight={400}>
-                                            {passenger.lastName}
-                                        </Typography>
-                                    </TableCell>
-                                    <TableCell>
-                                        <Typography color="textSecondary" variant="subtitle2" fontWeight={400}>
-                                            {passenger.phone}
-                                        </Typography>
-                                    </TableCell>
-                                    <TableCell align="right">
-                                        <Button variant="contained" color="primary" onClick={() => handleOpenModal(passenger)}>
-                                            Editar
-                                        </Button>
                                     </TableCell>
                                 </TableRow>
-                            ))}
+                            ) : (
+                                visibleRows.map((passenger) => (
+                                    <TableRow key={passenger.id}>
+                                        <TableCell>
+                                            <Typography color="textSecondary" variant="subtitle2" fontWeight={400}>
+                                                {passenger.email}
+                                            </Typography>
+                                        </TableCell>
+                                        <TableCell>
+                                            <Box
+                                                sx={{
+                                                    display: "flex",
+                                                    alignItems: "center",
+                                                }}
+                                            >
+                                                <Box>
+                                                    <Typography variant="subtitle2" fontWeight={600}>
+                                                        {passenger.firstName}
+                                                    </Typography>
+
+                                                </Box>
+                                            </Box>
+                                        </TableCell>
+                                        <TableCell>
+                                            <Typography color="textSecondary" variant="subtitle2" fontWeight={400}>
+                                                {passenger.lastName}
+                                            </Typography>
+                                        </TableCell>
+                                        <TableCell>
+                                            <Typography color="textSecondary" variant="subtitle2" fontWeight={400}>
+                                                {passenger.phone}
+                                            </Typography>
+                                        </TableCell>
+                                        <TableCell align="right">
+                                            <Button variant="contained" color="primary" onClick={() => handleOpenModal(passenger)}>
+                                                {t("Editar", "Edit")}
+                                            </Button>
+                                        </TableCell>
+                                    </TableRow>
+                                ))
+                            )}
                         </TableBody>
                     </Table>
                 </Box>
@@ -283,6 +297,10 @@ const ListOffPassengers = () => {
                     page={page}
                     onPageChange={handleChangePage}
                     onRowsPerPageChange={handleChangeRowsPerPage}
+                    labelRowsPerPage={t("Filas por página:", "Rows per page:")}
+                    labelDisplayedRows={({ from, to, count }) =>
+                        t(`${from}-${to} de ${count}`, `${from}-${to} of ${count}`)
+                    }
                 />
             </DashboardCard>
             {selectedPassenger && (

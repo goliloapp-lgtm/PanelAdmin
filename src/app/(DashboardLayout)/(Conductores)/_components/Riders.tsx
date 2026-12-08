@@ -20,7 +20,7 @@ import {
 import { IconSearch } from '@tabler/icons-react';
 import DashboardCard from '@/app/(DashboardLayout)//components/shared/DashboardCard';
 import EditDriverModal from './EditDriverModal';
-// import EditDriverModal from './EditDriverModal'; 
+import { useLanguage } from '@/contexts/LanguageContext';
 
 export interface Driver {
     uid: string;
@@ -53,6 +53,7 @@ export interface Driver {
 type Order = 'asc' | 'desc';
 
 const Riders = () => {
+    const { t } = useLanguage();
     const [drivers, setDrivers] = useState<Driver[]>([]);
     const [usersDict, setUsersDict] = useState<Record<string, any>>({});
     const [loading, setLoading] = useState(true);
@@ -164,12 +165,12 @@ const Riders = () => {
                 vehicleBrand: veh?.brand || driver.vehicleBrand || "",
                 vehicleModel: veh?.model || driver.vehicleModel || "",
                 licensePlate: veh?.plate || driver.licensePlate || "",
-                firstName: userData?.firstName || "Cargando...",
+                firstName: userData?.firstName || t("Cargando...", "Loading..."),
                 lastName: userData?.lastName || "",
-                fullName: `${userData?.firstName || ""} ${userData?.lastName || ""}`.trim() || "Cargando..."
+                fullName: `${userData?.firstName || ""} ${userData?.lastName || ""}`.trim() || t("Cargando...", "Loading...")
             };
         });
-    }, [drivers, usersDict, vehiclesDict]);
+    }, [drivers, usersDict, vehiclesDict, t]);
 
     const filteredDrivers = useMemo(() => {
         if (!searchTerm.trim()) return ridersWithNames;
@@ -206,16 +207,16 @@ const Riders = () => {
     );
 
     if (loading) {
-        return <Typography>Cargando conductores...</Typography>;
+        return <Typography>{t("Cargando conductores...", "Loading drivers...")}</Typography>;
     }
 
     return (
         <>
             <DashboardCard 
-                title="Conductores sin verificar"
+                title={t("Conductores sin verificar", "Unverified Drivers")}
                 action={
                     <TextField
-                        placeholder="Buscar por nombre..."
+                        placeholder={t("Buscar por nombre...", "Search by name...")}
                         size="small"
                         value={searchTerm}
                         onChange={handleSearchChange}
@@ -234,7 +235,7 @@ const Riders = () => {
             >
                 <Box sx={{ overflow: 'auto', width: { xs: '280px', sm: 'auto' } }}>
                     <Table
-                        aria-label="simple table"
+                        aria-label={t("tabla de conductores sin verificar", "unverified drivers table")}
                         sx={{
                             whiteSpace: "nowrap",
                             mt: 2
@@ -244,7 +245,7 @@ const Riders = () => {
                             <TableRow>
                                 <TableCell>
                                     <Typography variant="subtitle2" fontWeight={600}>
-                                        Foto
+                                        {t("Foto", "Photo")}
                                     </Typography>
                                 </TableCell>
                                 <TableCell>
@@ -254,7 +255,7 @@ const Riders = () => {
                                         onClick={() => handleRequestSort('fullName')}
                                     >
                                         <Typography variant="subtitle2" fontWeight={600}>
-                                            Nombre
+                                            {t("Nombre", "Name")}
                                         </Typography>
                                     </TableSortLabel>
                                 </TableCell>
@@ -265,62 +266,80 @@ const Riders = () => {
                                         onClick={() => handleRequestSort('vehicleBrand')}
                                     >
                                         <Typography variant="subtitle2" fontWeight={600}>
-                                            Vehículo
+                                            {t("Vehículo", "Vehicle")}
                                         </Typography>
                                     </TableSortLabel>
                                 </TableCell>
                                 <TableCell>
                                     <Typography variant="subtitle2" fontWeight={600}>
-                                        Placa
+                                        {t("Placa", "Plate")}
                                     </Typography>
                                 </TableCell>
                                 <TableCell>
                                     <Typography variant="subtitle2" fontWeight={600}>
-                                        Verificado
+                                        {t("Verificado", "Verified")}
                                     </Typography>
                                 </TableCell>
                                 <TableCell align="right">
                                     <Typography variant="subtitle2" fontWeight={600}>
-                                        Acciones
+                                        {t("Acciones", "Actions")}
                                     </Typography>
                                 </TableCell>
                             </TableRow>
                         </TableHead>
                         <TableBody>
-                            {visibleRows.map((driver) => (
-                                <TableRow key={driver.uid}>
-                                    <TableCell>
-                                        <Avatar src={driver.profileImageUrl} alt={driver.fullName} />
-                                    </TableCell>
-                                    <TableCell>
-                                        <Typography variant="subtitle2" fontWeight={600}>
-                                            {driver.fullName}
+                            {visibleRows.length === 0 ? (
+                                <TableRow>
+                                    <TableCell colSpan={6} align="center">
+                                        <Typography variant="subtitle1" sx={{ py: 3, color: 'text.secondary' }}>
+                                            {searchTerm.trim()
+                                                ? t("No se encontraron conductores con ese criterio", "No drivers found matching that search")
+                                                : t("No hay conductores pendientes de verificación", "No drivers pending verification")}
                                         </Typography>
-                                    </TableCell>
-                                    <TableCell>
-                                        <Typography color="textSecondary" variant="subtitle2" fontWeight={400}>
-                                            {driver.vehicleBrand} {driver.vehicleModel}
-                                        </Typography>
-                                    </TableCell>
-                                    <TableCell>
-                                        <Typography variant="subtitle2">
-                                            {driver.licensePlate}
-                                        </Typography>
-                                    </TableCell>
-                                    <TableCell>
-                                        <Chip
-                                            color={driver.verificationStatus === 'verified' ? 'success' : driver.verificationStatus === 'rejected' ? 'error' : 'warning'}
-                                            size="small"
-                                            label={driver.verificationStatus === 'verified' ? 'Verificado' : driver.verificationStatus === 'rejected' ? 'Rechazado' : 'Pendiente'}
-                                        ></Chip>
-                                    </TableCell>
-                                    <TableCell align="right">
-                                        <Button variant="contained" color="primary" onClick={() => handleOpenModal(driver)}>
-                                            Editar
-                                        </Button>
                                     </TableCell>
                                 </TableRow>
-                            ))}
+                            ) : (
+                                visibleRows.map((driver) => (
+                                    <TableRow key={driver.uid}>
+                                        <TableCell>
+                                            <Avatar src={driver.profileImageUrl} alt={driver.fullName} />
+                                        </TableCell>
+                                        <TableCell>
+                                            <Typography variant="subtitle2" fontWeight={600}>
+                                                {driver.fullName}
+                                            </Typography>
+                                        </TableCell>
+                                        <TableCell>
+                                            <Typography color="textSecondary" variant="subtitle2" fontWeight={400}>
+                                                {driver.vehicleBrand} {driver.vehicleModel}
+                                            </Typography>
+                                        </TableCell>
+                                        <TableCell>
+                                            <Typography variant="subtitle2">
+                                                {driver.licensePlate}
+                                            </Typography>
+                                        </TableCell>
+                                        <TableCell>
+                                            <Chip
+                                                color={driver.verificationStatus === 'verified' ? 'success' : driver.verificationStatus === 'rejected' ? 'error' : 'warning'}
+                                                size="small"
+                                                label={
+                                                    driver.verificationStatus === 'verified'
+                                                        ? t('Verificado', 'Verified')
+                                                        : driver.verificationStatus === 'rejected'
+                                                        ? t('Rechazado', 'Rejected')
+                                                        : t('Pendiente', 'Pending')
+                                                }
+                                            ></Chip>
+                                        </TableCell>
+                                        <TableCell align="right">
+                                            <Button variant="contained" color="primary" onClick={() => handleOpenModal(driver)}>
+                                                {t("Editar", "Edit")}
+                                            </Button>
+                                        </TableCell>
+                                    </TableRow>
+                                ))
+                            )}
                         </TableBody>
                     </Table>
                 </Box>
@@ -332,6 +351,10 @@ const Riders = () => {
                     page={page}
                     onPageChange={handleChangePage}
                     onRowsPerPageChange={handleChangeRowsPerPage}
+                    labelRowsPerPage={t("Filas por página:", "Rows per page:")}
+                    labelDisplayedRows={({ from, to, count }) =>
+                        t(`${from}-${to} de ${count}`, `${from}-${to} of ${count}`)
+                    }
                 />
             </DashboardCard>
             {selectedDriver && (

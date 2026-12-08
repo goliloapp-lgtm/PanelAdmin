@@ -31,6 +31,7 @@ import { IconSearch, IconX } from '@tabler/icons-react';
 import DashboardCard from '@/app/(DashboardLayout)//components/shared/DashboardCard';
 import toast from 'react-hot-toast';
 import { formatFriendlyError } from '@/utils/friendlyError';
+import { useLanguage } from '@/contexts/LanguageContext';
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -86,6 +87,7 @@ function formatPrice(ride: ActiveRide): string {
 // ─── Component ────────────────────────────────────────────────────────────────
 
 const ViajesActivos = () => {
+    const { isEn, t } = useLanguage();
     const [rawRides, setRawRides] = useState<ActiveRide[]>([]);
     const [enrichedRides, setEnrichedRides] = useState<ActiveRideEnriched[]>([]);
     const [loadingRTDB, setLoadingRTDB] = useState(true);
@@ -241,7 +243,7 @@ const ViajesActivos = () => {
                         ride.passengerName ||
                         (passengerUser
                             ? `${passengerUser.firstName || ''} ${passengerUser.lastName || ''}`.trim()
-                            : 'Pasajero desconocido');
+                            : '');
 
                     // Driver
                     const driverId = ride.driverId || '';
@@ -252,7 +254,7 @@ const ViajesActivos = () => {
                         ride.driverName ||
                         (driverUser
                             ? `${driverUser.firstName || ''} ${driverUser.lastName || ''}`.trim()
-                            : 'Conductor desconocido');
+                            : '');
 
                     return {
                         ...ride,
@@ -313,16 +315,32 @@ const ViajesActivos = () => {
         try {
             await cancelTripCallable({
                 rideId: selectedRide.id,
-                reason: 'Cancelado por el administrador desde el panel de control',
+                reason: t(
+                    'Cancelado por el administrador desde el panel de control',
+                    'Cancelled by administrator from the dashboard'
+                ),
             });
 
-            toast.success(`Viaje ${selectedRide.id} cancelado correctamente.`);
+            toast.success(
+                t(
+                    `Viaje ${selectedRide.id} cancelado correctamente.`,
+                    `Trip ${selectedRide.id} cancelled successfully.`
+                )
+            );
             setConfirmOpen(false);
             setSelectedRide(null);
             await fetchActiveRides();
         } catch (err: any) {
             console.error('Error cancelling ride:', err);
-            toast.error(formatFriendlyError(err, 'No se pudo cancelar el viaje. Verifica su estado actual.'));
+            toast.error(
+                formatFriendlyError(
+                    err,
+                    t(
+                        'No se pudo cancelar el viaje. Verifica su estado actual.',
+                        'Could not cancel the trip. Please check its current status.'
+                    )
+                )
+            );
         } finally {
             setCancelling(false);
         }
@@ -340,10 +358,10 @@ const ViajesActivos = () => {
     return (
         <>
             <DashboardCard 
-                title="Viajes Activos"
+                title={t("Viajes Activos", "Active Trips")}
                 action={
                     <TextField
-                        placeholder="Buscar por email..."
+                        placeholder={t("Buscar por email...", "Search by email...")}
                         size="small"
                         value={searchEmail}
                         onChange={(e) => {
@@ -365,29 +383,29 @@ const ViajesActivos = () => {
             >
                 {/* Table */}
                 <Box sx={{ overflow: 'auto', width: { xs: '280px', sm: 'auto' } }}>
-                    <Table aria-label="viajes activos" sx={{ whiteSpace: 'nowrap', mt: 1 }}>
+                    <Table aria-label={t("viajes activos", "active trips")} sx={{ whiteSpace: 'nowrap', mt: 1 }}>
                         <TableHead>
                             <TableRow>
                                 <TableCell>
-                                    <Typography variant="subtitle2" fontWeight={600}>ID del Viaje</Typography>
+                                    <Typography variant="subtitle2" fontWeight={600}>{t("ID del Viaje", "Trip ID")}</Typography>
                                 </TableCell>
                                 <TableCell>
-                                    <Typography variant="subtitle2" fontWeight={600}>Conductor</Typography>
+                                    <Typography variant="subtitle2" fontWeight={600}>{t("Conductor", "Driver")}</Typography>
                                 </TableCell>
                                 <TableCell>
-                                    <Typography variant="subtitle2" fontWeight={600}>Pasajero</Typography>
+                                    <Typography variant="subtitle2" fontWeight={600}>{t("Pasajero", "Passenger")}</Typography>
                                 </TableCell>
                                 <TableCell>
-                                    <Typography variant="subtitle2" fontWeight={600}>Método de Pago</Typography>
+                                    <Typography variant="subtitle2" fontWeight={600}>{t("Método de Pago", "Payment Method")}</Typography>
                                 </TableCell>
                                 <TableCell>
-                                    <Typography variant="subtitle2" fontWeight={600}>Precio</Typography>
+                                    <Typography variant="subtitle2" fontWeight={600}>{t("Precio", "Price")}</Typography>
                                 </TableCell>
                                 <TableCell>
-                                    <Typography variant="subtitle2" fontWeight={600}>Inicio</Typography>
+                                    <Typography variant="subtitle2" fontWeight={600}>{t("Inicio", "Started")}</Typography>
                                 </TableCell>
                                 <TableCell align="center">
-                                    <Typography variant="subtitle2" fontWeight={600}>Acción</Typography>
+                                    <Typography variant="subtitle2" fontWeight={600}>{t("Acción", "Action")}</Typography>
                                 </TableCell>
                             </TableRow>
                         </TableHead>
@@ -409,8 +427,8 @@ const ViajesActivos = () => {
                                     <TableCell colSpan={7} align="center" sx={{ py: 4 }}>
                                         <Typography color="textSecondary" variant="body2">
                                             {searchEmail
-                                                ? 'No se encontraron viajes con ese email.'
-                                                : 'No hay viajes activos en este momento.'}
+                                                ? t('No se encontraron viajes con ese email.', 'No trips found with that email.')
+                                                : t('No hay viajes activos en este momento.', 'There are no active trips at this time.')}
                                         </Typography>
                                     </TableCell>
                                 </TableRow>
@@ -424,7 +442,7 @@ const ViajesActivos = () => {
                                         </TableCell>
                                         <TableCell>
                                             <Typography variant="subtitle2" fontWeight={500}>
-                                                {ride.displayDriverName}
+                                                {ride.displayDriverName || t('Conductor desconocido', 'Unknown driver')}
                                             </Typography>
                                             {ride.driverEmail && (
                                                 <Typography variant="caption" color="textSecondary">
@@ -434,7 +452,7 @@ const ViajesActivos = () => {
                                         </TableCell>
                                         <TableCell>
                                             <Typography variant="subtitle2" fontWeight={500}>
-                                                {ride.displayPassengerName}
+                                                {ride.displayPassengerName || t('Pasajero desconocido', 'Unknown passenger')}
                                             </Typography>
                                             {ride.passengerEmail && (
                                                 <Typography variant="caption" color="textSecondary">
@@ -447,8 +465,8 @@ const ViajesActivos = () => {
                                                 <Chip
                                                     label={
                                                         ride.paymentMethod.toLowerCase() === 'cash'
-                                                            ? 'EFECTIVO'
-                                                            : 'TARJETA'
+                                                            ? t('EFECTIVO', 'CASH')
+                                                            : t('TARJETA', 'CARD')
                                                     }
                                                     color={
                                                         ride.paymentMethod.toLowerCase() === 'cash'
@@ -474,7 +492,7 @@ const ViajesActivos = () => {
                                         </TableCell>
                                         <TableCell>
                                             <Typography variant="subtitle2">
-                                                {new Date(ride.startedAt).toLocaleString()}
+                                                {new Date(ride.startedAt).toLocaleString(isEn ? 'en-US' : 'es-SV')}
                                             </Typography>
                                         </TableCell>
                                         <TableCell align="center">
@@ -491,7 +509,7 @@ const ViajesActivos = () => {
                                                     px: 2,
                                                 }}
                                             >
-                                                Cancelar Viaje
+                                                {t("Cancelar Viaje", "Cancel Trip")}
                                             </Button>
                                         </TableCell>
                                     </TableRow>
@@ -510,7 +528,12 @@ const ViajesActivos = () => {
                         page={page}
                         onPageChange={handleChangePage}
                         onRowsPerPageChange={handleChangeRowsPerPage}
-                        labelRowsPerPage="Filas por página:"
+                        labelRowsPerPage={t("Filas por página:", "Rows per page:")}
+                        labelDisplayedRows={({ from, to, count }) =>
+                            isEn
+                                ? `${from}–${to} of ${count !== -1 ? count : `more than ${to}`}`
+                                : `${from}–${to} de ${count !== -1 ? count : `más de ${to}`}`
+                        }
                     />
                 )}
             </DashboardCard>
@@ -524,17 +547,31 @@ const ViajesActivos = () => {
                 PaperProps={{ sx: { borderRadius: '12px' } }}
             >
                 <DialogTitle sx={{ fontWeight: 700 }}>
-                    Confirmar Cancelación de Viaje
+                    {t("Confirmar Cancelación de Viaje", "Confirm Trip Cancellation")}
                 </DialogTitle>
                 <DialogContent>
                     <DialogContentText>
-                        ¿Estás seguro de que deseas cancelar el viaje{' '}
-                        <strong>{selectedRide?.id}</strong>?
-                        <br /><br />
-                        <strong>Conductor:</strong> {selectedRide?.displayDriverName}{selectedRide?.driverEmail ? ` (${selectedRide.driverEmail})` : ''}<br />
-                        <strong>Pasajero:</strong> {selectedRide?.displayPassengerName}{selectedRide?.passengerEmail ? ` (${selectedRide.passengerEmail})` : ''}
-                        <br /><br />
-                        Esta acción no se puede deshacer. El viaje pasará al historial de viajes cancelados.
+                        {isEn ? (
+                            <>
+                                Are you sure you want to cancel trip{' '}
+                                <strong>{selectedRide?.id}</strong>?
+                                <br /><br />
+                                <strong>Driver:</strong> {selectedRide?.displayDriverName || 'Unknown driver'}{selectedRide?.driverEmail ? ` (${selectedRide.driverEmail})` : ''}<br />
+                                <strong>Passenger:</strong> {selectedRide?.displayPassengerName || 'Unknown passenger'}{selectedRide?.passengerEmail ? ` (${selectedRide.passengerEmail})` : ''}
+                                <br /><br />
+                                This action cannot be undone. The trip will be moved to the cancelled trips history.
+                            </>
+                        ) : (
+                            <>
+                                ¿Estás seguro de que deseas cancelar el viaje{' '}
+                                <strong>{selectedRide?.id}</strong>?
+                                <br /><br />
+                                <strong>Conductor:</strong> {selectedRide?.displayDriverName || 'Conductor desconocido'}{selectedRide?.driverEmail ? ` (${selectedRide.driverEmail})` : ''}<br />
+                                <strong>Pasajero:</strong> {selectedRide?.displayPassengerName || 'Pasajero desconocido'}{selectedRide?.passengerEmail ? ` (${selectedRide.passengerEmail})` : ''}
+                                <br /><br />
+                                Esta acción no se puede deshacer. El viaje pasará al historial de viajes cancelados.
+                            </>
+                        )}
                     </DialogContentText>
                 </DialogContent>
                 <DialogActions sx={{ px: 3, pb: 2, gap: 1 }}>
@@ -544,7 +581,7 @@ const ViajesActivos = () => {
                         variant="outlined"
                         sx={{ borderRadius: '8px', textTransform: 'none', fontWeight: 600 }}
                     >
-                        Volver
+                        {t("Volver", "Back")}
                     </Button>
                     <Button
                         onClick={handleConfirmCancel}
@@ -556,7 +593,7 @@ const ViajesActivos = () => {
                         {cancelling ? (
                             <CircularProgress size={18} color="inherit" />
                         ) : (
-                            'Cancelar Viaje'
+                            t('Cancelar Viaje', 'Cancel Trip')
                         )}
                     </Button>
                 </DialogActions>

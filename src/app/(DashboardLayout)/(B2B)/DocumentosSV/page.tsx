@@ -58,8 +58,20 @@ import {
   createB2BDriverDossierSV,
   REJECTION_REASONS_CATALOG,
 } from "@/services/b2b";
+import { useLanguage } from "@/contexts/LanguageContext";
+import { formatFriendlyError } from "@/utils/friendlyError";
+
+const REJECTION_REASON_LABELS_EN: Record<string, string> = {
+  illegible: "Illegible or blurry document",
+  expired: "Expired document",
+  wrongDocument: "Wrong document",
+  incomplete: "Incomplete or cropped document",
+  mismatch: "Details do not match holder / vehicle",
+  notIssuedHere: "Not issued by an authorized entity in El Salvador",
+};
 
 const B2BDocumentosSVPage = () => {
+  const { isEn, t } = useLanguage();
   const [tab, setTab] = useState(0);
   const [dossiers, setDossiers] = useState<DriverVerificationDossier[]>([]);
   const [requirements, setRequirements] = useState<DocumentRequirement[]>([]);
@@ -143,12 +155,18 @@ const B2BDocumentosSVPage = () => {
       });
       setFeedback({
         type: "success",
-        message: `Documento "${docItem.name}" aprobado. Los demás documentos mantienen su estado individual.`,
+        message: isEn
+          ? `Document "${docItem.name}" approved. Other documents retain their individual status.`
+          : `Documento "${docItem.name}" aprobado. Los demás documentos mantienen su estado individual.`,
       });
     } catch (err: any) {
       setFeedback({
         type: "error",
-        message: err.message || "Error al aprobar el documento.",
+        message: formatFriendlyError(
+          err,
+          t("Error al aprobar el documento.", "Error approving the document."),
+          isEn
+        ),
       });
     } finally {
       setSubmitting(false);
@@ -181,7 +199,9 @@ const B2BDocumentosSVPage = () => {
       });
       setFeedback({
         type: "success",
-        message: `Documento "${rejectDialog.docItem.name}" rechazado con motivo. Los documentos previamente aprobados permanecen válidos.`,
+        message: isEn
+          ? `Document "${rejectDialog.docItem.name}" rejected with reason. Previously approved documents remain valid.`
+          : `Documento "${rejectDialog.docItem.name}" rechazado con motivo. Los documentos previamente aprobados permanecen válidos.`,
       });
       setRejectDialog({
         open: false,
@@ -193,7 +213,11 @@ const B2BDocumentosSVPage = () => {
     } catch (err: any) {
       setFeedback({
         type: "error",
-        message: err.message || "Error al rechazar el documento.",
+        message: formatFriendlyError(
+          err,
+          t("Error al rechazar el documento.", "Error rejecting the document."),
+          isEn
+        ),
       });
     } finally {
       setSubmitting(false);
@@ -204,7 +228,10 @@ const B2BDocumentosSVPage = () => {
     if (!newDriverForm.driverName.trim() || !newDriverForm.dui.trim()) {
       setFeedback({
         type: "error",
-        message: "Nombre del conductor y número de DUI son obligatorios.",
+        message: t(
+          "Nombre del conductor y número de DUI son obligatorios.",
+          "Driver name and DUI number are required."
+        ),
       });
       return;
     }
@@ -225,12 +252,19 @@ const B2BDocumentosSVPage = () => {
       setSelectedDossierId(createdId);
       setFeedback({
         type: "success",
-        message: "Expediente documental El Salvador creado correctamente.",
+        message: t(
+          "Expediente documental El Salvador creado correctamente.",
+          "El Salvador document dossier created successfully."
+        ),
       });
     } catch (err: any) {
       setFeedback({
         type: "error",
-        message: err.message || "Error al crear el expediente.",
+        message: formatFriendlyError(
+          err,
+          t("Error al crear el expediente.", "Error creating dossier."),
+          isEn
+        ),
       });
     } finally {
       setSubmitting(false);
@@ -239,8 +273,14 @@ const B2BDocumentosSVPage = () => {
 
   return (
     <PageContainer
-      title="Verificación Documental El Salvador | Lilo B2B"
-      description="Aprobación y rechazo individual por documento para conductores y vehículos B2B en El Salvador"
+      title={t(
+        "Verificación Documental El Salvador | Lilo B2B",
+        "El Salvador Document Verification | Lilo B2B"
+      )}
+      description={t(
+        "Aprobación y rechazo individual por documento para conductores y vehículos B2B en El Salvador",
+        "Individual per-document approval and rejection for B2B drivers and vehicles in El Salvador"
+      )}
     >
       <Box>
         <Stack
@@ -252,10 +292,16 @@ const B2BDocumentosSVPage = () => {
         >
           <Box>
             <Typography variant="h4" fontWeight={700}>
-              Módulo Documental El Salvador (H2.1 / H2.2)
+              {t(
+                "Módulo Documental El Salvador (H2.1 / H2.2)",
+                "El Salvador Document Module (H2.1 / H2.2)"
+              )}
             </Typography>
             <Typography variant="body2" color="textSecondary">
-              Revisión individual por documento (DUI, Licencia SERTRACEN, Tarjeta Circulación VMT, Solvencia PNC, Póliza) sin invalidar documentos ya aprobados
+              {t(
+                "Revisión individual por documento (DUI, Licencia SERTRACEN, Tarjeta Circulación VMT, Solvencia PNC, Póliza) sin invalidar documentos ya aprobados",
+                "Individual per-document review (DUI, SERTRACEN License, VMT Vehicle Registration, PNC Clearance, Insurance) without invalidating already approved documents"
+              )}
             </Typography>
           </Box>
 
@@ -265,7 +311,7 @@ const B2BDocumentosSVPage = () => {
               startIcon={<IconPlus size={18} />}
               onClick={() => setNewDriverModal(true)}
             >
-              Nuevo Expediente Conductor
+              {t("Nuevo Expediente Conductor", "New Driver Dossier")}
             </Button>
           </Stack>
         </Stack>
@@ -285,12 +331,20 @@ const B2BDocumentosSVPage = () => {
             <Tab
               icon={<IconShieldCheck size={18} />}
               iconPosition="start"
-              label={`Bandeja de Revisión por Documento (${dossiers.length})`}
+              label={
+                isEn
+                  ? `Per-Document Review Queue (${dossiers.length})`
+                  : `Bandeja de Revisión por Documento (${dossiers.length})`
+              }
             />
             <Tab
               icon={<IconFileCheck size={18} />}
               iconPosition="start"
-              label={`Catálogo Requisitos El Salvador (${requirements.length})`}
+              label={
+                isEn
+                  ? `El Salvador Requirements Catalog (${requirements.length})`
+                  : `Catálogo Requisitos El Salvador (${requirements.length})`
+              }
             />
           </Tabs>
         </Paper>
@@ -299,10 +353,23 @@ const B2BDocumentosSVPage = () => {
           <DashboardCard>
             <Box>
               <Alert severity="info" sx={{ mb: 3 }}>
-                <strong>Regla Operativa El Salvador:</strong> Cada documento se evalúa de forma independiente (
-                <em>En revisión</em>, <em>Aprobado</em> o <em>Rechazado con motivo</em>). Rechazar un documento
-                específico <strong>no rechaza los documentos ya aprobados</strong>; el conductor solo debe re-subir el
-                documento observado desde la App Conductor.
+                {isEn ? (
+                  <>
+                    <strong>El Salvador Operating Rule:</strong> Each document is evaluated
+                    independently (<em>Under Review</em>, <em>Approved</em>, or{" "}
+                    <em>Rejected with reason</em>). Rejecting a specific document{" "}
+                    <strong>does not reject already approved documents</strong>; the driver
+                    only needs to re-upload the flagged document from the Driver App.
+                  </>
+                ) : (
+                  <>
+                    <strong>Regla Operativa El Salvador:</strong> Cada documento se evalúa de
+                    forma independiente (<em>En revisión</em>, <em>Aprobado</em> o{" "}
+                    <em>Rechazado con motivo</em>). Rechazar un documento específico{" "}
+                    <strong>no rechaza los documentos ya aprobados</strong>; el conductor solo
+                    debe re-subir el documento observado desde la App Conductor.
+                  </>
+                )}
               </Alert>
 
               {loading ? (
@@ -312,7 +379,10 @@ const B2BDocumentosSVPage = () => {
               ) : dossiers.length === 0 ? (
                 <Box textAlign="center" py={6}>
                   <Typography variant="h6" color="textSecondary" gutterBottom>
-                    No hay expedientes de conductores registrados
+                    {t(
+                      "No hay expedientes de conductores registrados",
+                      "No driver dossiers registered"
+                    )}
                   </Typography>
                   <Button
                     variant="contained"
@@ -320,7 +390,10 @@ const B2BDocumentosSVPage = () => {
                     onClick={() => setNewDriverModal(true)}
                     sx={{ mt: 1 }}
                   >
-                    Registrar Expediente de Conductor SV
+                    {t(
+                      "Registrar Expediente de Conductor SV",
+                      "Register SV Driver Dossier"
+                    )}
                   </Button>
                 </Box>
               ) : (
@@ -330,27 +403,30 @@ const B2BDocumentosSVPage = () => {
                       <TableRow>
                         <TableCell>
                           <Typography variant="subtitle2" fontWeight={600}>
-                            Conductor / DUI
+                            {t("Conductor / DUI", "Driver / DUI")}
                           </Typography>
                         </TableCell>
                         <TableCell>
                           <Typography variant="subtitle2" fontWeight={600}>
-                            Unidad / Empresa B2B
+                            {t("Unidad / Empresa B2B", "Vehicle / B2B Company")}
                           </Typography>
                         </TableCell>
                         <TableCell>
                           <Typography variant="subtitle2" fontWeight={600}>
-                            Progreso por Documento (5 Requisitos SV)
+                            {t(
+                              "Progreso por Documento (5 Requisitos SV)",
+                              "Per-Document Progress (5 SV Requirements)"
+                            )}
                           </Typography>
                         </TableCell>
                         <TableCell align="center">
                           <Typography variant="subtitle2" fontWeight={600}>
-                            Estado Expediente
+                            {t("Estado Expediente", "Dossier Status")}
                           </Typography>
                         </TableCell>
                         <TableCell align="right">
                           <Typography variant="subtitle2" fontWeight={600}>
-                            Acción
+                            {t("Acción", "Action")}
                           </Typography>
                         </TableCell>
                       </TableRow>
@@ -371,8 +447,8 @@ const B2BDocumentosSVPage = () => {
                                 {dossier.driverName}
                               </Typography>
                               <Typography variant="caption" color="textSecondary">
-                                DUI: {dossier.dui || "Pendiente"} ·{" "}
-                                {dossier.driverPhone || "Sin teléfono"}
+                                DUI: {dossier.dui || t("Pendiente", "Pending")} ·{" "}
+                                {dossier.driverPhone || t("Sin teléfono", "No phone")}
                               </Typography>
                             </TableCell>
 
@@ -384,10 +460,11 @@ const B2BDocumentosSVPage = () => {
                                         ? ` (${dossier.vehicleCategory.toUpperCase()})`
                                         : ""
                                     }`
-                                  : "Unidad por asignar"}
+                                  : t("Unidad por asignar", "Unit unassigned")}
                               </Typography>
                               <Typography variant="caption" color="textSecondary">
-                                {dossier.companyName || "Pool General SV"}
+                                {dossier.companyName ||
+                                  t("Pool General SV", "General SV Pool")}
                               </Typography>
                             </TableCell>
 
@@ -397,13 +474,21 @@ const B2BDocumentosSVPage = () => {
                                   size="small"
                                   color="success"
                                   variant={approvedCount > 0 ? "filled" : "outlined"}
-                                  label={`${approvedCount}/5 Aprobados`}
+                                  label={
+                                    isEn
+                                      ? `${approvedCount}/5 Approved`
+                                      : `${approvedCount}/5 Aprobados`
+                                  }
                                 />
                                 {rejectedCount > 0 && (
                                   <Chip
                                     size="small"
                                     color="error"
-                                    label={`${rejectedCount} Observado(s)`}
+                                    label={
+                                      isEn
+                                        ? `${rejectedCount} Flagged`
+                                        : `${rejectedCount} Observado(s)`
+                                    }
                                   />
                                 )}
                               </Stack>
@@ -425,7 +510,7 @@ const B2BDocumentosSVPage = () => {
                                   setSelectedDossierId(dossier.driverId)
                                 }
                               >
-                                Evaluar Documentos
+                                {t("Evaluar Documentos", "Review Documents")}
                               </Button>
                             </TableCell>
                           </TableRow>
@@ -441,19 +526,27 @@ const B2BDocumentosSVPage = () => {
 
         {tab === 1 && (
           <DashboardCard
-            title="Catálogo Oficial de Requisitos Documentales (El Salvador)"
-            subtitle="Colección Firestore: documentRequirements (countryId = 'sv')"
+            title={t(
+              "Catálogo Oficial de Requisitos Documentales (El Salvador)",
+              "Official Document Requirements Catalog (El Salvador)"
+            )}
+            subtitle={t(
+              "Colección Firestore: documentRequirements (countryId = 'sv')",
+              "Firestore collection: documentRequirements (countryId = 'sv')"
+            )}
           >
             <TableContainer component={Paper} elevation={0}>
               <Table>
                 <TableHead>
                   <TableRow>
-                    <TableCell>Orden</TableCell>
-                    <TableCell>Código Técnico</TableCell>
-                    <TableCell>Nombre Oficial del Documento</TableCell>
-                    <TableCell>Aplica a</TableCell>
-                    <TableCell>Control de Vigencia</TableCell>
-                    <TableCell align="center">Obligatorio</TableCell>
+                    <TableCell>{t("Orden", "Order")}</TableCell>
+                    <TableCell>{t("Código Técnico", "Technical Code")}</TableCell>
+                    <TableCell>
+                      {t("Nombre Oficial del Documento", "Official Document Name")}
+                    </TableCell>
+                    <TableCell>{t("Aplica a", "Applies To")}</TableCell>
+                    <TableCell>{t("Control de Vigencia", "Expiration Control")}</TableCell>
+                    <TableCell align="center">{t("Obligatorio", "Required")}</TableCell>
                   </TableRow>
                 </TableHead>
                 <TableBody>
@@ -483,20 +576,26 @@ const B2BDocumentosSVPage = () => {
                             req.appliesTo === "driver" ? "primary" : "secondary"
                           }
                           label={
-                            req.appliesTo === "driver" ? "Conductor" : "Vehículo"
+                            req.appliesTo === "driver"
+                              ? t("Conductor", "Driver")
+                              : t("Vehículo", "Vehicle")
                           }
                         />
                       </TableCell>
                       <TableCell>
                         {req.requiresExpirationDate
-                          ? "Exige Fecha de Vencimiento"
-                          : "No vence"}
+                          ? t("Exige Fecha de Vencimiento", "Requires Expiration Date")
+                          : t("No vence", "Does not expire")}
                       </TableCell>
                       <TableCell align="center">
                         <Chip
                           size="small"
                           color={req.required ? "success" : "default"}
-                          label={req.required ? "Obligatorio SV" : "Opcional"}
+                          label={
+                            req.required
+                              ? t("Obligatorio SV", "Required SV")
+                              : t("Opcional", "Optional")
+                          }
                         />
                       </TableCell>
                     </TableRow>
@@ -525,12 +624,14 @@ const B2BDocumentosSVPage = () => {
               >
                 <Box>
                   <Typography variant="h6" fontWeight={700}>
-                    Expediente Documental: {activeDossier.driverName}
+                    {t("Expediente Documental:", "Document Dossier:")}{" "}
+                    {activeDossier.driverName}
                   </Typography>
                   <Typography variant="caption" color="textSecondary">
-                    DUI: {activeDossier.dui || "N/A"} · Unidad:{" "}
-                    {activeDossier.vehiclePlate || "Sin placa"} · Empresa:{" "}
-                    {activeDossier.companyName || "Pool General SV"}
+                    DUI: {activeDossier.dui || t("N/A", "N/A")} · {t("Unidad:", "Unit:")}{" "}
+                    {activeDossier.vehiclePlate || t("Sin placa", "No plate")} ·{" "}
+                    {t("Empresa:", "Company:")}{" "}
+                    {activeDossier.companyName || t("Pool General SV", "General SV Pool")}
                   </Typography>
                 </Box>
                 <StatusBadge
@@ -577,8 +678,8 @@ const B2BDocumentosSVPage = () => {
                                 variant="outlined"
                                 label={
                                   docItem.appliesTo === "driver"
-                                    ? "Conductor"
-                                    : "Vehículo"
+                                    ? t("Conductor", "Driver")
+                                    : t("Vehículo", "Vehicle")
                                 }
                               />
                               <StatusBadge
@@ -588,14 +689,23 @@ const B2BDocumentosSVPage = () => {
                             </Stack>
 
                             <Typography variant="caption" color="textSecondary" display="block">
-                              Código: <code>{docItem.type}</code> · Vigencia:{" "}
+                              {t("Código:", "Code:")} <code>{docItem.type}</code> ·{" "}
+                              {t("Vigencia:", "Expires:")}{" "}
                               {docItem.expirationDate || "2027-12-31"}
                             </Typography>
 
                             {docItem.status === "rejected" && (
                               <Alert severity="error" sx={{ mt: 1, py: 0.5 }}>
-                                <strong>Motivo de rechazo ({docItem.rejectionReason}):</strong>{" "}
-                                {docItem.rejectionReasonLabel || "Documento observado"}
+                                <strong>
+                                  {t("Motivo de rechazo", "Rejection reason")} (
+                                  {docItem.rejectionReason}):
+                                </strong>{" "}
+                                {isEn
+                                  ? (docItem.rejectionReason &&
+                                      REJECTION_REASON_LABELS_EN[docItem.rejectionReason]) ||
+                                    docItem.rejectionReasonLabel ||
+                                    "Flagged document"
+                                  : docItem.rejectionReasonLabel || "Documento observado"}
                                 {docItem.rejectionNote
                                   ? ` — "${docItem.rejectionNote}"`
                                   : ""}
@@ -624,8 +734,8 @@ const B2BDocumentosSVPage = () => {
                               }
                             >
                               {docItem.status === "approved"
-                                ? "Aprobado"
-                                : "Aprobar"}
+                                ? t("Aprobado", "Approved")
+                                : t("Aprobar", "Approve")}
                             </Button>
 
                             <Button
@@ -645,7 +755,7 @@ const B2BDocumentosSVPage = () => {
                                 )
                               }
                             >
-                              Rechazar con Motivo
+                              {t("Rechazar con Motivo", "Reject with Reason")}
                             </Button>
                           </Stack>
                         </Stack>
@@ -656,7 +766,9 @@ const B2BDocumentosSVPage = () => {
               </Grid>
             </DialogContent>
             <DialogActions sx={{ px: 3, py: 2 }}>
-              <Button onClick={() => setSelectedDossierId(null)}>Cerrar</Button>
+              <Button onClick={() => setSelectedDossierId(null)}>
+                {t("Cerrar", "Close")}
+              </Button>
             </DialogActions>
           </>
         )}
@@ -672,20 +784,29 @@ const B2BDocumentosSVPage = () => {
         fullWidth
       >
         <DialogTitle sx={{ fontWeight: 700, color: "error.main" }}>
-          Rechazar Documento Individual
+          {t("Rechazar Documento Individual", "Reject Individual Document")}
         </DialogTitle>
         <DialogContent dividers>
           <Stack spacing={2.5} sx={{ mt: 0.5 }}>
             <Alert severity="warning">
-              Solo se rechazará{" "}
-              <strong>{rejectDialog.docItem?.name}</strong>. Los demás
-              documentos aprobados del conductor conservarán su validez.
+              {isEn ? (
+                <>
+                  Only <strong>{rejectDialog.docItem?.name}</strong> will be rejected. Other
+                  approved documents for this driver will remain valid.
+                </>
+              ) : (
+                <>
+                  Solo se rechazará{" "}
+                  <strong>{rejectDialog.docItem?.name}</strong>. Los demás documentos
+                  aprobados del conductor conservarán su validez.
+                </>
+              )}
             </Alert>
 
             <TextField
               select
               fullWidth
-              label="Motivo Oficial de Rechazo *"
+              label={t("Motivo Oficial de Rechazo *", "Official Rejection Reason *")}
               value={rejectDialog.reason}
               onChange={(e) =>
                 setRejectDialog({
@@ -696,7 +817,8 @@ const B2BDocumentosSVPage = () => {
             >
               {REJECTION_REASONS_CATALOG.map((item) => (
                 <MenuItem key={item.code} value={item.code}>
-                  {item.label} ({item.code})
+                  {isEn ? REJECTION_REASON_LABELS_EN[item.code] || item.label : item.label} (
+                  {item.code})
                 </MenuItem>
               ))}
             </TextField>
@@ -705,8 +827,14 @@ const B2BDocumentosSVPage = () => {
               fullWidth
               multiline
               rows={3}
-              label="Instrucción adicional para el conductor (Opcional)"
-              placeholder="Ej. Por favor toma la fotografía del reverso de la Tarjeta de Circulación sin reflejos de flash."
+              label={t(
+                "Instrucción adicional para el conductor (Opcional)",
+                "Additional instruction for driver (Optional)"
+              )}
+              placeholder={t(
+                "Ej. Por favor toma la fotografía del reverso de la Tarjeta de Circulación sin reflejos de flash.",
+                "E.g. Please take a photo of the back of the Vehicle Registration without flash glare."
+              )}
               value={rejectDialog.note}
               onChange={(e) =>
                 setRejectDialog({ ...rejectDialog, note: e.target.value })
@@ -720,7 +848,7 @@ const B2BDocumentosSVPage = () => {
               setRejectDialog((prev) => ({ ...prev, open: false }))
             }
           >
-            Cancelar
+            {t("Cancelar", "Cancel")}
           </Button>
           <Button
             variant="contained"
@@ -728,7 +856,7 @@ const B2BDocumentosSVPage = () => {
             onClick={handleConfirmRejectDocument}
             disabled={submitting}
           >
-            Confirmar Rechazo Individual
+            {t("Confirmar Rechazo Individual", "Confirm Individual Rejection")}
           </Button>
         </DialogActions>
       </Dialog>
@@ -741,13 +869,16 @@ const B2BDocumentosSVPage = () => {
         fullWidth
       >
         <DialogTitle sx={{ fontWeight: 700 }}>
-          Registrar Expediente Documental de Conductor (SV)
+          {t(
+            "Registrar Expediente Documental de Conductor (SV)",
+            "Register Driver Document Dossier (SV)"
+          )}
         </DialogTitle>
         <DialogContent dividers>
           <Stack spacing={2} sx={{ mt: 0.5 }}>
             <TextField
               fullWidth
-              label="Nombre Completo del Conductor *"
+              label={t("Nombre Completo del Conductor *", "Driver Full Name *")}
               value={newDriverForm.driverName}
               onChange={(e) =>
                 setNewDriverForm({
@@ -758,7 +889,7 @@ const B2BDocumentosSVPage = () => {
             />
             <TextField
               fullWidth
-              label="Número de DUI (00000000-0) *"
+              label={t("Número de DUI (00000000-0) *", "DUI Number (00000000-0) *")}
               placeholder="04829103-4"
               value={newDriverForm.dui}
               onChange={(e) =>
@@ -768,7 +899,7 @@ const B2BDocumentosSVPage = () => {
             <Stack direction={{ xs: "column", sm: "row" }} spacing={2}>
               <TextField
                 fullWidth
-                label="Teléfono (+503)"
+                label={t("Teléfono (+503)", "Phone (+503)")}
                 value={newDriverForm.driverPhone}
                 onChange={(e) =>
                   setNewDriverForm({
@@ -779,7 +910,7 @@ const B2BDocumentosSVPage = () => {
               />
               <TextField
                 fullWidth
-                label="Correo Electrónico"
+                label={t("Correo Electrónico", "Email Address")}
                 value={newDriverForm.driverEmail}
                 onChange={(e) =>
                   setNewDriverForm({
@@ -792,7 +923,7 @@ const B2BDocumentosSVPage = () => {
             <Stack direction={{ xs: "column", sm: "row" }} spacing={2}>
               <TextField
                 fullWidth
-                label="Placa del Vehículo"
+                label={t("Placa del Vehículo", "Vehicle Plate")}
                 placeholder="P-849201"
                 value={newDriverForm.vehiclePlate}
                 onChange={(e) =>
@@ -805,7 +936,7 @@ const B2BDocumentosSVPage = () => {
               <TextField
                 select
                 fullWidth
-                label="Categoría Vehicular"
+                label={t("Categoría Vehicular", "Vehicle Category")}
                 value={newDriverForm.vehicleCategory}
                 onChange={(e) =>
                   setNewDriverForm({
@@ -815,14 +946,18 @@ const B2BDocumentosSVPage = () => {
                 }
               >
                 <MenuItem value="suv">SUV (4 pax)</MenuItem>
-                <MenuItem value="pickup">Pick-up Doble Cabina (4 pax)</MenuItem>
-                <MenuItem value="microbus">Microbús (12 pax)</MenuItem>
+                <MenuItem value="pickup">
+                  {t("Pick-up Doble Cabina (4 pax)", "Double-Cab Pickup (4 pax)")}
+                </MenuItem>
+                <MenuItem value="microbus">
+                  {t("Microbús (12 pax)", "Minibus (12 pax)")}
+                </MenuItem>
               </TextField>
             </Stack>
             <TextField
               select
               fullWidth
-              label="Empresa B2B Asociada"
+              label={t("Empresa B2B Asociada", "Associated B2B Company")}
               value={newDriverForm.companyId}
               onChange={(e) =>
                 setNewDriverForm({
@@ -831,7 +966,9 @@ const B2BDocumentosSVPage = () => {
                 })
               }
             >
-              <MenuItem value="">Pool General Corporativo SV</MenuItem>
+              <MenuItem value="">
+                {t("Pool General Corporativo SV", "General Corporate SV Pool")}
+              </MenuItem>
               {companies.map((c) => (
                 <MenuItem key={c.id} value={c.id}>
                   {c.tradeName || c.legalName}
@@ -841,13 +978,18 @@ const B2BDocumentosSVPage = () => {
           </Stack>
         </DialogContent>
         <DialogActions sx={{ px: 3, py: 2 }}>
-          <Button onClick={() => setNewDriverModal(false)}>Cancelar</Button>
+          <Button onClick={() => setNewDriverModal(false)}>
+            {t("Cancelar", "Cancel")}
+          </Button>
           <Button
             variant="contained"
             onClick={handleCreateDriverDossier}
             disabled={submitting}
           >
-            Crear Expediente con 5 Requisitos SV
+            {t(
+              "Crear Expediente con 5 Requisitos SV",
+              "Create Dossier with 5 SV Requirements"
+            )}
           </Button>
         </DialogActions>
       </Dialog>

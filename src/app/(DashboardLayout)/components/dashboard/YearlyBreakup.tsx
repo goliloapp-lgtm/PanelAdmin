@@ -1,3 +1,5 @@
+'use client';
+
 import React from "react";
 import dynamic from "next/dynamic";
 const Chart = dynamic(() => import("react-apexcharts"), { ssr: false });
@@ -6,6 +8,7 @@ import { Grid, Stack, Typography, Avatar } from '@mui/material';
 import { IconArrowUpLeft, IconArrowDownRight } from '@tabler/icons-react';
 
 import DashboardCard from '@/app/(DashboardLayout)/components/shared/DashboardCard';
+import { useLanguage } from '@/contexts/LanguageContext';
 
 interface YearlyBreakupProps {
   totalVentasAnual: number;
@@ -14,6 +17,7 @@ interface YearlyBreakupProps {
 }
 
 const YearlyBreakup: React.FC<YearlyBreakupProps> = ({ totalVentasAnual, cambioVentasAnual, series }) => {
+  const { isEn, t } = useLanguage();
   // Obtiene colores del tema
   const theme = useTheme();
   const primary = theme.palette.primary.main;
@@ -22,6 +26,7 @@ const YearlyBreakup: React.FC<YearlyBreakupProps> = ({ totalVentasAnual, cambioV
   const errorlight = '#fdede8';
 
   const isPositive = cambioVentasAnual >= 0;
+  const locale = isEn ? 'en-US' : 'es-SV';
 
   // Opciones de la gráfica donut
   const optionscolumnchart: any = {
@@ -33,7 +38,10 @@ const YearlyBreakup: React.FC<YearlyBreakupProps> = ({ totalVentasAnual, cambioV
       height: 155,
     },
     colors: [primary, primarylight],
-    labels: ['Ganancia Conductor', 'Comisión Lilo'],
+    labels: [
+      t('Ganancia Conductor', 'Driver Earnings'),
+      t('Comisión Lilo', 'Lilo Commission'),
+    ],
     plotOptions: {
       pie: {
         startAngle: 0,
@@ -47,6 +55,10 @@ const YearlyBreakup: React.FC<YearlyBreakupProps> = ({ totalVentasAnual, cambioV
     tooltip: {
       theme: theme.palette.mode === 'dark' ? 'dark' : 'light',
       fillSeriesColor: false,
+      y: {
+        formatter: (val: number) =>
+          val !== undefined && val !== null ? `$${val.toLocaleString(locale)}` : '',
+      },
     },
     stroke: { show: false },
     dataLabels: { enabled: false },
@@ -61,12 +73,12 @@ const YearlyBreakup: React.FC<YearlyBreakupProps> = ({ totalVentasAnual, cambioV
 
   // Renderizado
   return (
-    <DashboardCard title="Acumulado Anual (Ventas)">
+    <DashboardCard title={t("Acumulado Anual (Ventas)", "Yearly Breakup (Sales)")}>
       <Grid container spacing={3}>
         {/* Columna izquierda: datos y leyenda */}
         <Grid size={{ xs: 7, sm: 7 }}>
           <Typography variant="h3" fontWeight="700">
-            ${totalVentasAnual.toLocaleString()}
+            ${totalVentasAnual.toLocaleString(locale)}
           </Typography>
           <Stack direction="row" spacing={1} mt={1} alignItems="center">
             <Avatar sx={{ bgcolor: isPositive ? successlight : errorlight, width: 27, height: 27 }}>
@@ -80,20 +92,20 @@ const YearlyBreakup: React.FC<YearlyBreakupProps> = ({ totalVentasAnual, cambioV
               {isPositive ? `+${cambioVentasAnual}%` : `${cambioVentasAnual}%`}
             </Typography>
             <Typography variant="subtitle2" color="textSecondary">
-              Año anterior
+              {t("Año anterior", "Last year")}
             </Typography>
           </Stack>
           <Stack spacing={2} mt={3} direction="column">
             <Stack direction="row" spacing={1} alignItems="center">
               <Avatar sx={{ width: 9, height: 9, bgcolor: primary, svg: { display: 'none' } }}></Avatar>
               <Typography variant="subtitle2" color="textSecondary">
-                Cond. (${series[0]?.toLocaleString() || 0})
+                {t("Cond.", "Driver")} (${series[0]?.toLocaleString(locale) || 0})
               </Typography>
             </Stack>
             <Stack direction="row" spacing={1} alignItems="center">
               <Avatar sx={{ width: 9, height: 9, bgcolor: primarylight, svg: { display: 'none' } }}></Avatar>
               <Typography variant="subtitle2" color="textSecondary">
-                Lilo (${series[1]?.toLocaleString() || 0})
+                Lilo (${series[1]?.toLocaleString(locale) || 0})
               </Typography>
             </Stack>
           </Stack>
