@@ -126,6 +126,7 @@ const Riders = () => {
             const newVehiclesDict: Record<string, any> = {};
 
             vehicleDocs.forEach((veh: any) => {
+                if (veh.active === false) return;
                 if (veh.driverId && (veh.isPrimary || !newVehiclesDict[veh.driverId])) {
                     newVehiclesDict[veh.driverId] = veh;
                 }

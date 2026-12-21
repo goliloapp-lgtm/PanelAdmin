@@ -270,8 +270,8 @@ export interface B2BVehicle {
 
 export interface RoutePoint {
   address: string;
-  lat: number;
-  lng: number;
+  lat?: number;
+  lng?: number;
   reference?: string;
 }
 

@@ -173,6 +173,7 @@ const ListRiders = () => {
             const newVehiclesDict: Record<string, any> = {};
 
             vehicleDocs.forEach((veh: any) => {
+                if (veh.active === false) return;
                 if (veh.driverId && (veh.isPrimary || !newVehiclesDict[veh.driverId])) {
                     newVehiclesDict[veh.driverId] = veh;
                 }
@@ -531,6 +532,7 @@ const ListRiders = () => {
                     open={isDetailModalOpen}
                     onClose={handleCloseDetailModal}
                     driver={selectedDriverDetail}
+                    onUpdate={fetchFirestoreData}
                     readOnly={true}
                 />
             )}

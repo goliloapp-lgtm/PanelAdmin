@@ -14,6 +14,10 @@ import { Formik, Form, Field, ErrorMessage } from "formik";
 import * as Yup from "yup";
 import { updateRider, deleteRider } from "@/utils/rider";
 import { updateDriver } from "@/utils/driver";
+import {
+  fetchDriverVehiclesForAdmin,
+  syncDriverPrimaryVehicle,
+} from "@/utils/driverVehicleSync";
 import { updateUser } from "@/utils/user";
 import { Rider } from "./ListRiders";
 import toast from "react-hot-toast";
@@ -73,10 +77,24 @@ const EditRiderModal: React.FC<EditRiderModalProps> = ({
 
       // Update Firestore 'drivers' collection (persistent profile)
       await updateDriver(rider.driverId, {
-        licensePlate: values.licensePlate,
         phoneNumber: values.phoneNumber,
         isConductorActive: values.isConductorActive ?? false,
       });
+
+      // CF-31: Sincronizar placa en la colección `vehicles` para que se refleje en app_Driver y Flota
+      try {
+        const { primaryVehicle } = await fetchDriverVehiclesForAdmin(rider.driverId);
+        await syncDriverPrimaryVehicle({
+          driverId: rider.driverId,
+          countryId: primaryVehicle?.countryId || "sv",
+          primaryVehicle,
+          plate: values.licensePlate,
+          brand: values.vehicleBrand && values.vehicleBrand !== "N/A" ? values.vehicleBrand : undefined,
+          model: values.vehicleModel && values.vehicleModel !== "N/A" ? values.vehicleModel : undefined,
+        });
+      } catch (vehErr) {
+        console.warn("[EditRiderModal] Error syncing vehicle plate:", vehErr);
+      }
 
       // 3. Update Firestore 'users' collection (first and last name) if userId is present
       if (rider.userId) {

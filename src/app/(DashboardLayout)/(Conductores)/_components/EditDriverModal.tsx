@@ -19,6 +19,11 @@ import Grid from '@mui/material/Grid';
 import { Formik, Form, Field, ErrorMessage } from "formik";
 import * as Yup from "yup";
 import { updateDriver } from "@/utils/driver";
+import {
+  DriverVehicleRecord,
+  fetchDriverVehiclesForAdmin,
+  syncDriverPrimaryVehicle,
+} from "@/utils/driverVehicleSync";
 import { getUser } from "@/utils/user";
 import { deleteRider } from "@/utils/rider";
 import { Driver } from "./Riders";
@@ -97,6 +102,8 @@ const EditDriverModal: React.FC<EditDriverModalProps> = ({
   const [membershipDocs, setMembershipDocs] = useState<MembershipDocEntry[]>([]);
   const [membershipStatus, setMembershipStatus] = useState<string>("");
   const [reviewingDocType, setReviewingDocType] = useState<string | null>(null);
+  const [driverVehicles, setDriverVehicles] = useState<DriverVehicleRecord[]>([]);
+  const [primaryVehicle, setPrimaryVehicle] = useState<DriverVehicleRecord | null>(null);
 
   const resolvedCountryCode = String(
     (driver as any)?.countryId || userData?.countryId || "sv"
@@ -131,9 +138,28 @@ const EditDriverModal: React.FC<EditDriverModalProps> = ({
     if (open && driver) {
       const targetUid = driver.userId || driver.uid;
       fetchMembershipData(targetUid, resolvedCountryCode);
+      let cancelled = false;
+      fetchDriverVehiclesForAdmin(driver.uid)
+        .then(({ vehicles, primaryVehicle: primary }) => {
+          if (cancelled) return;
+          setDriverVehicles(vehicles);
+          setPrimaryVehicle(primary);
+        })
+        .catch((err) => {
+          console.warn("[EditDriverModal] Error loading driver vehicles:", err);
+          if (!cancelled) {
+            setDriverVehicles([]);
+            setPrimaryVehicle(null);
+          }
+        });
+      return () => {
+        cancelled = true;
+      };
     } else {
       setMembershipDocs([]);
       setMembershipStatus("");
+      setDriverVehicles([]);
+      setPrimaryVehicle(null);
     }
   }, [open, driver, resolvedCountryCode]);
 
@@ -311,9 +337,11 @@ const EditDriverModal: React.FC<EditDriverModalProps> = ({
         }
       }
 
+      const cleanIdNumber = (values.dniNumber ?? "").trim();
       const dataToUpdate: Partial<Driver> = {
-        dniNumber: values.dniNumber ?? "",
-        phoneNumber: values.phoneNumber ?? "",
+        dniNumber: cleanIdNumber,
+        licenseNumber: cleanIdNumber,
+        phoneNumber: (values.phoneNumber ?? "").trim(),
         profileImageUrl: values.profileImageUrl ?? "",
         licenseImageUrl: values.licenseImageUrl ?? "",
         criminalRecordImageUrl: values.criminalRecordImageUrl ?? "",
@@ -321,6 +349,18 @@ const EditDriverModal: React.FC<EditDriverModalProps> = ({
         vehicleRegistrationImageUrl: values.vehicleRegistrationImageUrl ?? "",
       };
       await updateDriver(driver.uid, dataToUpdate);
+
+      // CF-31: Sincronizar cambios de placa/marca/modelo directo en la colección `vehicles`
+      // (fuente única de verdad que leen la app Lilo Driver, Flota y Despacho).
+      await syncDriverPrimaryVehicle({
+        driverId: driver.uid,
+        countryId: resolvedCountryCode || "sv",
+        primaryVehicle,
+        plate: values.licensePlate,
+        brand: values.vehicleBrand,
+        model: values.vehicleModel,
+      });
+
       toast.success(t("Cambios guardados correctamente", "Changes saved successfully"));
       if (onUpdate) onUpdate();
       onClose();
@@ -377,11 +417,15 @@ const EditDriverModal: React.FC<EditDriverModalProps> = ({
       <Formik
         initialValues={{
           ...driver,
-          dniNumber: driver.dniNumber ?? "",
-          licensePlate: driver.licensePlate ?? "",
+          dniNumber:
+            driver.dniNumber ||
+            driver.licenseNumber ||
+            (driver as any).dui ||
+            "",
+          licensePlate: primaryVehicle?.plate || driver.licensePlate || "",
           phoneNumber: driver.phoneNumber ?? "",
-          vehicleBrand: driver.vehicleBrand ?? "",
-          vehicleModel: driver.vehicleModel ?? "",
+          vehicleBrand: primaryVehicle?.brand || driver.vehicleBrand || "",
+          vehicleModel: primaryVehicle?.model || driver.vehicleModel || "",
           verificationStatus: driver.verificationStatus ?? "pending",
           profileImageUrl: driver.profileImageUrl ?? "",
           licenseImageUrl: driver.licenseImageUrl ?? "",
@@ -609,9 +653,42 @@ const EditDriverModal: React.FC<EditDriverModalProps> = ({
 
                 {/* Editable Driver Data Column */}
                 <Grid size={{ xs: 12, md: 6 }}>
-                  <Typography variant="h6" gutterBottom>
-                    {t("Datos del Vehículo y Conductor (Editables)", "Driver & Vehicle Details (Editable)")}
-                  </Typography>
+                  <Box sx={{ display: "flex", alignItems: "center", justifyContent: "space-between", mb: 1.5, gap: 1 }}>
+                    <Typography variant="h6">
+                      {t("Datos del Vehículo y Conductor (Editables)", "Driver & Vehicle Details (Editable)")}
+                    </Typography>
+                    {primaryVehicle && (
+                      <Chip
+                        size="small"
+                        color="primary"
+                        variant="outlined"
+                        label={
+                          driverVehicles.length > 1
+                            ? t(
+                                `Unidad principal (1 de ${driverVehicles.length})`,
+                                `Primary vehicle (1 of ${driverVehicles.length})`
+                              )
+                            : t("Sincronizado con Flota", "Synced with Fleet")
+                        }
+                      />
+                    )}
+                  </Box>
+                  {primaryVehicle && (primaryVehicle.year || primaryVehicle.color || primaryVehicle.categoryId) && (
+                    <Typography variant="caption" color="textSecondary" sx={{ display: "block", mb: 1.5 }}>
+                      {[
+                        primaryVehicle.categoryId && primaryVehicle.categoryId !== "sin-categoria"
+                          ? primaryVehicle.categoryId.toUpperCase()
+                          : null,
+                        primaryVehicle.year ? String(primaryVehicle.year) : null,
+                        primaryVehicle.color || null,
+                        primaryVehicle.maxPassengers
+                          ? t(`${primaryVehicle.maxPassengers} pax máx.`, `${primaryVehicle.maxPassengers} pax max`)
+                          : null,
+                      ]
+                        .filter(Boolean)
+                        .join(" · ")}
+                    </Typography>
+                  )}
                   <Box sx={{ display: "flex", flexDirection: "column", gap: 2 }}>
                     <Field
                       name="dniNumber"

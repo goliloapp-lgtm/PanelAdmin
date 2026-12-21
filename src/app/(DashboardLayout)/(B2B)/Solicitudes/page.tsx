@@ -372,6 +372,14 @@ const B2BSolicitudesPage = () => {
           (st as any).vehiclePlate ||
           undefined;
 
+      const readFiniteCoord = (value: unknown): number | undefined =>
+        typeof value === "number" && Number.isFinite(value) ? value : undefined;
+
+      const originLat = readFiniteCoord((st as any).originLatitude);
+      const originLng = readFiniteCoord((st as any).originLongitude);
+      const destinationLat = readFiniteCoord((st as any).destinationLatitude);
+      const destinationLng = readFiniteCoord((st as any).destinationLongitude);
+
       return {
         id: st.scheduledTripId,
         tripId: st.scheduledTripId,
@@ -405,14 +413,16 @@ const B2BSolicitudesPage = () => {
         hasCargo: Boolean((st as any).hasCargo),
         origin: {
           address: st.originAddress,
-          lat: 13.7086,
-          lng: -89.2408,
+          ...(originLat !== undefined && originLng !== undefined
+            ? { lat: originLat, lng: originLng }
+            : {}),
         },
         stops: [],
         destination: {
           address: st.destinationAddress,
-          lat: 13.7000,
-          lng: -89.2300,
+          ...(destinationLat !== undefined && destinationLng !== undefined
+            ? { lat: destinationLat, lng: destinationLng }
+            : {}),
         },
         roundTrip: false,
         legs: [
@@ -1920,6 +1930,41 @@ const B2BSolicitudesPage = () => {
                                 {req.assignedDriverPhone}
                               </Typography>
                             </Box>
+                          ) : req.status === "assigned" ||
+                            req.status === "enRoute" ||
+                            req.status === "driverArrived" ||
+                            req.status === "inService" ||
+                            req.status === "completed" ||
+                            Boolean(req.assignedVehicleId || req.assignedDriverId) ? (
+                            <Box>
+                              <Chip
+                                size="small"
+                                label={t("Conductor asignado", "Driver assigned")}
+                                color="primary"
+                                variant="outlined"
+                              />
+                              {req.assignedVehiclePlate && (
+                                <Typography
+                                  variant="caption"
+                                  color="textSecondary"
+                                  display="block"
+                                  mt={0.5}
+                                >
+                                  {req.assignedVehiclePlate}
+                                </Typography>
+                              )}
+                            </Box>
+                          ) : req.status === "cancelled" ? (
+                            <Typography variant="caption" color="textSecondary">
+                              —
+                            </Typography>
+                          ) : (req as any).rawStatus === "pending_approval" ? (
+                            <Chip
+                              size="small"
+                              label={t("Pendiente de aprobación", "Pending approval")}
+                              color="warning"
+                              variant="outlined"
+                            />
                           ) : (
                             <Chip
                               size="small"
