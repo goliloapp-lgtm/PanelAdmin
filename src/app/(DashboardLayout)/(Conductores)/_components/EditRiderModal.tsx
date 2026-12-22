@@ -12,7 +12,7 @@ import {
 } from "@mui/material";
 import { Formik, Form, Field, ErrorMessage } from "formik";
 import * as Yup from "yup";
-import { updateRider, deleteRider } from "@/utils/rider";
+import { deleteRider } from "@/utils/rider";
 import { updateDriver } from "@/utils/driver";
 import {
   fetchDriverVehiclesForAdmin,
@@ -63,16 +63,6 @@ const EditRiderModal: React.FC<EditRiderModalProps> = ({
       if (values.isConductorActive === false) {
         // If driver is deactivated, use the backend Cloud Function to clean up active session
         await deactivateDriverCallable({ driverId: rider.driverId });
-      } else {
-        // Otherwise, update live status in RTDB
-        const rtdbData: Partial<Rider> & { isActive?: boolean } = {
-          driverName: values.driverName,
-          licensePlate: values.licensePlate,
-          status: "disponible",
-          isActive: true,
-          phoneNumber: values.phoneNumber,
-        };
-        await updateRider(rider.driverId, rtdbData);
       }
 
       // Update Firestore 'drivers' collection (persistent profile)
