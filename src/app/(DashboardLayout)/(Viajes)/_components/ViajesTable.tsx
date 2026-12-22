@@ -4,6 +4,7 @@ import React, { useState, useEffect, useMemo } from 'react';
 import { getFirestore, collection, query, where, onSnapshot } from 'firebase/firestore';
 import { firebaseApp } from '@/utils/firebase';
 import { getUser } from '@/utils/user';
+import { listPlatformTripsCallable } from '@/utils/functions';
 import {
     Typography, Box,
     Table,
@@ -84,16 +85,85 @@ const ViajesTable = () => {
 
     useEffect(() => {
         const db = getFirestore(firebaseApp);
+        let isMounted = true;
         // Scope historyTrips query by countryId per CF-05
         const tripsQuery = query(collection(db, 'historyTrips'), where('countryId', '==', 'sv'));
+
+        const parseTimestamp = (rawDate: any): number => {
+            if (!rawDate) return Date.now();
+            if (rawDate.toDate && typeof rawDate.toDate === 'function') {
+                return rawDate.toDate().getTime();
+            }
+            if (rawDate.seconds !== undefined) {
+                return rawDate.seconds * 1000;
+            }
+            if (typeof rawDate === 'string') {
+                const parsed = new Date(rawDate).getTime();
+                return Number.isNaN(parsed) ? Date.now() : parsed;
+            }
+            const num = Number(rawDate);
+            return Number.isFinite(num) ? num : Date.now();
+        };
 
         const unsubscribe = onSnapshot(tripsQuery, (snapshot) => {
             setLoading(true);
             const processTrips = async () => {
                 const fetchedTrips: any[] = [];
+                const seenIds = new Set<string>();
+
                 snapshot.forEach((doc) => {
-                    fetchedTrips.push({ id: doc.id, ...doc.data() });
+                    const data = doc.data();
+                    fetchedTrips.push({ id: doc.id, ...data });
+                    seenIds.add(doc.id);
+                    if (typeof data.tripId === 'string') seenIds.add(data.tripId);
+                    if (typeof data.rideId === 'string') seenIds.add(data.rideId);
                 });
+
+                // También consultar viajes completados en `trips` (incluye B2B cerrados por admin vía platformAdvanceTrip)
+                try {
+                    const platformRes = await listPlatformTripsCallable({
+                        countryId: 'sv',
+                        status: 'completed',
+                        limit: 100,
+                    });
+                    const platformTrips = platformRes.data?.trips || [];
+                    for (const pt of platformTrips) {
+                        const tid = pt.tripId || pt.id;
+                        if (!tid || seenIds.has(tid)) continue;
+                        seenIds.add(tid);
+                        const fareAmount =
+                            typeof pt.farePrice === 'number'
+                                ? pt.farePrice
+                                : typeof pt.totalAmount === 'number'
+                                ? pt.totalAmount
+                                : typeof pt.quote?.totalAmount === 'number'
+                                ? pt.quote.totalAmount
+                                : 0;
+                        fetchedTrips.push({
+                            id: tid,
+                            tripId: tid,
+                            rideId: tid,
+                            driverId: pt.driverId || '',
+                            userId: pt.userId || pt.travellerId || '',
+                            passengerId: pt.userId || pt.travellerId || '',
+                            passengerName: pt.passengerName || pt.customerName || '',
+                            address: pt.destinationAddress || pt.destination?.address || '',
+                            origin: {
+                                address: pt.originAddress || pt.origin?.address || '',
+                                latitude: pt.origin?.latitude || 0,
+                                longitude: pt.origin?.longitude || 0,
+                            },
+                            originalPrice: fareAmount,
+                            paymentMethod: pt.paymentMethod || (pt.companyId ? 'company_account' : 'card'),
+                            paymentStatus: pt.paymentStatus || 'pending',
+                            status: 'completed',
+                            completedAt: pt.completedAt || pt.updatedAt || pt.requestedAt || pt.createdAt,
+                            updatedAt: pt.completedAt || pt.updatedAt || pt.requestedAt || pt.createdAt,
+                        });
+                    }
+                } catch (platformErr) {
+                    console.warn("Could not merge completed platform trips:", platformErr);
+                }
 
                 // Filter for completed trips: status is 'completed' or no status at all
                 const completedTrips = fetchedTrips.filter((trip) => {
@@ -105,51 +175,42 @@ const ViajesTable = () => {
                     completedTrips.map(async (trip) => {
                         const userId = trip.passengerId || trip.userId;
                         const userData = userId ? await getUser(userId) : null;
-                        
-                        const farePriceCents = trip.originalPrice !== undefined 
-                            ? Math.round(Number(trip.originalPrice) * 100) 
+
+                        const farePriceCents = trip.originalPrice !== undefined
+                            ? Math.round(Number(trip.originalPrice) * 100)
                             : (trip.farePriceCents !== undefined ? Number(trip.farePriceCents) : 0);
 
                         const paymentStatus = trip.paymentStatus || (trip.paid ? 'succeeded' : 'pending');
-
-                        const getTimestamp = (t: any) => {
-                            const rawDate = t.createdAt || t.updatedAt || t.completedAt || t.startedAt || t.reviewTimestamp;
-                            if (!rawDate) return Date.now();
-                            if (rawDate.toDate && typeof rawDate.toDate === 'function') {
-                                return rawDate.toDate().getTime();
-                            }
-                            if (rawDate.seconds !== undefined) {
-                                return rawDate.seconds * 1000;
-                            }
-                            if (typeof rawDate === 'string') {
-                                return new Date(rawDate).getTime();
-                            }
-                            return Number(rawDate);
-                        };
 
                         return {
                             ...trip,
                             farePriceCents,
                             paymentStatus,
-                            updatedAt: getTimestamp(trip),
+                            updatedAt: parseTimestamp(
+                                trip.completedAt || trip.createdAt || trip.updatedAt || trip.startedAt || trip.reviewTimestamp
+                            ),
                             customerName: userData?.firstName || trip.passengerName || '',
                             customerLastName: userData?.lastName || '',
                         };
                     })
                 );
 
-                console.log("Filtered completed trips from Firestore:", tripsWithCustomerInfo);
-                setTrips(tripsWithCustomerInfo);
-                setLoading(false);
+                if (isMounted) {
+                    setTrips(tripsWithCustomerInfo);
+                    setLoading(false);
+                }
             };
             processTrips();
         }, (error) => {
             console.error("Error fetching trips from Firestore:", error);
-            setLoading(false);
+            if (isMounted) setLoading(false);
         });
 
         // Cleanup subscription on unmount
-        return () => unsubscribe();
+        return () => {
+            isMounted = false;
+            unsubscribe();
+        };
     }, []);
 
     const filteredTrips = useMemo(() => {
@@ -299,17 +360,28 @@ const ViajesTable = () => {
                                             </Typography>
                                         </TableCell>
                                         <TableCell>
-                                            {trip.paymentMethod ? (
-                                                <Chip
-                                                    label={trip.paymentMethod.toLowerCase() === 'cash' ? t('EFECTIVO', 'CASH') : t('TARJETA', 'CARD')}
-                                                    color={trip.paymentMethod.toLowerCase() === 'cash' ? 'success' : 'primary'}
-                                                    size="small"
-                                                    sx={{
-                                                        fontWeight: 600,
-                                                        borderRadius: '6px',
-                                                    }}
-                                                />
-                                            ) : (
+                                            {trip.paymentMethod ? (() => {
+                                                const pm = trip.paymentMethod.toLowerCase();
+                                                const isCash = pm === 'cash';
+                                                const isCorporate = pm === 'company_account' || pm === 'corporate';
+                                                return (
+                                                    <Chip
+                                                        label={
+                                                            isCash
+                                                                ? t('EFECTIVO', 'CASH')
+                                                                : isCorporate
+                                                                ? t('CORPORATIVO B2B', 'CORPORATE B2B')
+                                                                : t('TARJETA', 'CARD')
+                                                        }
+                                                        color={isCash ? 'success' : isCorporate ? 'info' : 'primary'}
+                                                        size="small"
+                                                        sx={{
+                                                            fontWeight: 600,
+                                                            borderRadius: '6px',
+                                                        }}
+                                                    />
+                                                );
+                                            })() : (
                                                 <Chip
                                                     label="N/A"
                                                     variant="outlined"

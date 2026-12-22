@@ -73,6 +73,7 @@ import {
   rejectScheduledTripForCompanyCallable,
 } from "@/utils/functions";
 import GoogleTripTrackingMap from "../_components/GoogleTripTrackingMap";
+import DualScrollWrapper from "../../components/shared/DualScrollWrapper";
 import StatusBadge from "../_components/StatusBadge";
 import toast from "react-hot-toast";
 import { formatFriendlyError } from "@/utils/friendlyError";
@@ -1802,7 +1803,7 @@ const B2BSolicitudesPage = () => {
                 </Button>
               </Box>
             ) : (
-              <TableContainer component={Paper} elevation={0}>
+              <DualScrollWrapper>
                 <Table sx={{ minWidth: 920 }}>
                   <TableHead>
                     <TableRow>
@@ -2013,7 +2014,7 @@ const B2BSolicitudesPage = () => {
                     ))}
                   </TableBody>
                 </Table>
-              </TableContainer>
+              </DualScrollWrapper>
             )}
           </Box>
         </DashboardCard>
