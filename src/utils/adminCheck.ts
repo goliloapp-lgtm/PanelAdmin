@@ -1,7 +1,5 @@
 import {
   getFirestore,
-  doc,
-  getDoc,
   collection,
   query,
   where,
@@ -19,6 +17,8 @@ export interface SessionClaims {
   countryIds: string[];
   companyId: string | null;
   companyRole: 'company_admin' | 'operator' | 'analyst' | null;
+  dispatchWrite: boolean;
+  supportRead: boolean;
   role?: string | null;
 }
 
@@ -43,6 +43,8 @@ export async function getSessionClaims(forceRefresh = false): Promise<SessionCla
         countryIds: ['sv'],
         companyId: null,
         companyRole: null,
+        dispatchWrite: false,
+        supportRead: false,
         role: null,
       };
     }
@@ -80,6 +82,8 @@ export async function getSessionClaims(forceRefresh = false): Promise<SessionCla
         claims.companyRole === 'analyst'
           ? claims.companyRole
           : null,
+      dispatchWrite: Boolean(claims.dispatchWrite),
+      supportRead: Boolean(claims.supportRead),
       role: typeof claims.role === 'string' ? claims.role : null,
     };
   } catch (error) {
@@ -90,6 +94,8 @@ export async function getSessionClaims(forceRefresh = false): Promise<SessionCla
       countryIds: ['sv'],
       companyId: null,
       companyRole: null,
+      dispatchWrite: false,
+      supportRead: false,
       role: null,
     };
   }
@@ -151,9 +157,15 @@ export async function isUserAdmin(uid: string): Promise<boolean> {
 }
 
 /**
- * Retrieves the user's role name and description without failing if `roles/{roleId}` is restricted to isAdmin() (CF-04, CF-09).
+ * Reads the user's role name from custom claims only (CF-04).
+ *
+ * The claims are the single source of truth: `admin` (role admin), `superAdmin`,
+ * `dispatchWrite` (role operaciones) and `supportRead` (platform scope, which is
+ * what atencion_cliente holds). The `users/{uid}.role` document is never read as
+ * a fallback: a document field that is not the token must not grant dashboard
+ * access. Keep this function's signature so existing callers do not change.
  */
-export async function getUserRole(uid: string): Promise<{ name: string; description: string } | null> {
+async function readRoleFromClaims(): Promise<{ name: string; description: string } | null> {
   try {
     const claims = await getSessionClaims(false);
     if (claims.superAdmin) {
@@ -166,61 +178,48 @@ export async function getUserRole(uid: string): Promise<{ name: string; descript
       const normalized = claims.role.toLowerCase();
       return { name: normalized, description: ROLE_DESCRIPTIONS[normalized] || normalized };
     }
-
-    const userRef = doc(db, 'users', uid);
-    const userSnap = await getDoc(userRef);
-
-    if (!userSnap.exists()) {
-      return null;
+    if (claims.dispatchWrite) {
+      return { name: 'operaciones', description: ROLE_DESCRIPTIONS.operaciones };
     }
-
-    const userData = userSnap.data();
-    const roleId = String(userData?.role || '').trim();
-
-    if (!roleId) {
-      return null;
+    if (claims.supportRead) {
+      return { name: 'atencion_cliente', description: ROLE_DESCRIPTIONS.atencion_cliente };
     }
-
-    const normalizedRole = roleId.toLowerCase();
-    if (['admin', 'operaciones', 'atencion_cliente'].includes(normalizedRole)) {
-      return {
-        name: normalizedRole,
-        description: ROLE_DESCRIPTIONS[normalizedRole] || normalizedRole,
-      };
-    }
-
-    return {
-      name: roleId,
-      description: ROLE_DESCRIPTIONS[normalizedRole] || '',
-    };
+    return null;
   } catch (error) {
-    console.error('Error fetching user role:', error);
+    console.error('Error reading user role from claims:', error);
     return null;
   }
 }
 
 /**
- * Checks if the user with the given UID is authorized to access the dashboard.
- * CF-04: Authorized roles are: custom claim `admin == true`, `superAdmin == true`,
- * or operator/support roles.
+ * Retrieves the user's role name and description from custom claims only (CF-04, CF-09).
+ * JSDoc kept for callers: the uid is part of the signature but is not used to read any document.
+ *
+ * @param {string} uid The user id (kept for signature compatibility; unused).
+ * @return {Promise<{ name: string; description: string } | null>} The role from claims, or null.
+ */
+export async function getUserRole(uid: string): Promise<{ name: string; description: string } | null> {
+  void uid;
+  return readRoleFromClaims();
+}
+
+/**
+ * Checks if the user is authorized to access the dashboard, from custom claims only.
+ * CF-04: Authorized claims are `admin == true`, `superAdmin == true`,
+ * `dispatchWrite == true` (operaciones) or `supportRead == true` (atencion_cliente).
+ * No Firestore document is read as a fallback.
+ *
+ * @param {string} uid The user id (kept for signature compatibility; unused).
+ * @return {Promise<boolean>} True when the token grants dashboard access.
  */
 export async function hasDashboardAccess(uid: string): Promise<boolean> {
   try {
+    void uid;
     const claims = await getSessionClaims(false);
-    if (claims.admin || claims.superAdmin) {
+    if (claims.admin || claims.superAdmin || claims.dispatchWrite || claims.supportRead) {
       return true;
     }
-
-    if (claims.role && ['operaciones', 'atencion_cliente'].includes(claims.role.toLowerCase())) {
-      return true;
-    }
-
-    const roleData = await getUserRole(uid);
-    if (!roleData) {
-      return false;
-    }
-    const roleName = roleData.name.toLowerCase();
-    return ['admin', 'operaciones', 'atencion_cliente'].includes(roleName);
+    return Boolean(claims.role && ['operaciones', 'atencion_cliente'].includes(claims.role.toLowerCase()));
   } catch (error) {
     console.error('Error verifying dashboard access:', error);
     return false;
