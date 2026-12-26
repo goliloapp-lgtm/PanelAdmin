@@ -412,6 +412,10 @@ const B2BSolicitudesPage = () => {
         // que convertía cualquier id desconocido en una categoría que nadie pidió.
         vehicleCategory: st.categoryId as VehicleCategory,
         hasCargo: Boolean((st as any).hasCargo),
+        cargoDescription:
+          typeof (st as any).cargoDescription === "string"
+            ? (st as any).cargoDescription
+            : "",
         origin: {
           address: st.originAddress,
           ...(originLat !== undefined && originLng !== undefined
