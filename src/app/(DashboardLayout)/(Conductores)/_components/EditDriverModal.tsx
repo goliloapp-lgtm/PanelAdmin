@@ -39,6 +39,7 @@ import {
   setDriverVerificationCallable,
 } from "@/utils/functions";
 import { formatFriendlyError } from "@/utils/friendlyError";
+import { getSessionClaims } from "@/utils/adminCheck";
 import { getStorage, ref as sRef, uploadBytes, getDownloadURL } from "firebase/storage";
 import { doc, getDoc } from "firebase/firestore";
 import { db, firebaseApp } from "@/utils/firebase";
@@ -94,6 +95,7 @@ const EditDriverModal: React.FC<EditDriverModalProps> = ({
   const { isEn, t } = useLanguage();
   const [userData, setUserData] = useState<UserData | null>(null);
   const [isConfirmOpen, setIsConfirmOpen] = useState(false);
+  const [isSuperAdmin, setIsSuperAdmin] = useState(false);
   const [emailStatus, setEmailStatus] = useState<{ isVerified: boolean; verifiedAt?: string | null } | null>(null);
   const [checkingEmail, setCheckingEmail] = useState(false);
   const [sendingVerification, setSendingVerification] = useState(false);
@@ -131,6 +133,17 @@ const EditDriverModal: React.FC<EditDriverModalProps> = ({
   useEffect(() => {
     if (open) {
       setIsEditing(!readOnly);
+      let active = true;
+      getSessionClaims(false)
+        .then((claims) => {
+          if (active) setIsSuperAdmin(Boolean(claims.superAdmin));
+        })
+        .catch(() => {
+          if (active) setIsSuperAdmin(false);
+        });
+      return () => {
+        active = false;
+      };
     }
   }, [open, readOnly]);
 
@@ -377,6 +390,15 @@ const EditDriverModal: React.FC<EditDriverModalProps> = ({
   };
 
   const handleDeleteConfirm = async () => {
+    if (!isSuperAdmin) {
+      toast.error(
+        t(
+          "Esta acción requiere permisos de Super Administrador.",
+          "This action requires Super Admin permissions."
+        )
+      );
+      return;
+    }
     try {
       const targetUserId = driver.userId || driver.uid;
       // Elimina cuenta de Firebase Auth + users + drivers + wallets + reactivationTokens
@@ -770,7 +792,7 @@ const EditDriverModal: React.FC<EditDriverModalProps> = ({
                   }} variant="outlined">
                     {t("Cancelar", "Cancel")}
                   </Button>
-                  {!readOnly && (
+                  {!readOnly && isSuperAdmin && (
                     <Button color="error" onClick={() => setIsConfirmOpen(true)} variant="outlined">
                       {t("Rechazar Conductor", "Reject Driver")}
                     </Button>

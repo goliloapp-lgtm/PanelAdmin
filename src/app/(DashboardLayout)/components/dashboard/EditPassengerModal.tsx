@@ -26,6 +26,7 @@ import {
   requestEmailVerificationCodeCallable,
 } from "@/utils/functions";
 import { formatFriendlyError } from "@/utils/friendlyError";
+import { getSessionClaims } from "@/utils/adminCheck";
 import { useLanguage } from "@/contexts/LanguageContext";
 
 interface EditPassengerModalProps {
@@ -43,6 +44,7 @@ const EditPassengerModal: React.FC<EditPassengerModalProps> = ({
 }) => {
   const { isEn, t } = useLanguage();
   const [isConfirmOpen, setIsConfirmOpen] = useState(false);
+  const [isSuperAdmin, setIsSuperAdmin] = useState(false);
   const [emailStatus, setEmailStatus] = useState<{ isVerified: boolean; verifiedAt?: string | null } | null>(null);
   const [checkingEmail, setCheckingEmail] = useState(false);
   const [sendingVerification, setSendingVerification] = useState(false);
@@ -59,6 +61,21 @@ const EditPassengerModal: React.FC<EditPassengerModalProps> = ({
       }),
     [isEn, t]
   );
+
+  useEffect(() => {
+    if (!open) return;
+    let active = true;
+    getSessionClaims(false)
+      .then((claims) => {
+        if (active) setIsSuperAdmin(Boolean(claims.superAdmin));
+      })
+      .catch(() => {
+        if (active) setIsSuperAdmin(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [open]);
 
   useEffect(() => {
     if (open && passenger?.id) {
@@ -111,7 +128,12 @@ const EditPassengerModal: React.FC<EditPassengerModalProps> = ({
 
   const handleUpdate = async (values: Passenger) => {
     try {
-      await updateUser(passenger.id, values);
+      await updateUser(passenger.id, {
+        firstName: values.firstName,
+        lastName: values.lastName,
+        email: values.email,
+        phone: values.phone,
+      });
       toast.success(t("Cambios guardados correctamente", "Changes saved successfully"));
       onUpdate();
       onClose();
@@ -120,13 +142,23 @@ const EditPassengerModal: React.FC<EditPassengerModalProps> = ({
       toast.error(
         formatFriendlyError(
           error,
-          t("Ocurrió un error al guardar los cambios", "An error occurred while saving changes")
+          t("Ocurrió un error al guardar los cambios", "An error occurred while saving changes"),
+          isEn
         )
       );
     }
   };
 
   const handleDeleteConfirm = async () => {
+    if (!isSuperAdmin) {
+      toast.error(
+        t(
+          "Esta acción requiere permisos de Super Administrador.",
+          "This action requires Super Admin permissions."
+        )
+      );
+      return;
+    }
     try {
       // Elimina cuenta de Firebase Auth + users + drivers + wallets + reactivationTokens
       await adminDeleteUserCallable({ userId: passenger.id });
@@ -143,7 +175,8 @@ const EditPassengerModal: React.FC<EditPassengerModalProps> = ({
       toast.error(
         formatFriendlyError(
           error,
-          t("Ocurrió un error al eliminar el pasajero", "An error occurred while deleting the passenger")
+          t("Ocurrió un error al eliminar el pasajero", "An error occurred while deleting the passenger"),
+          isEn
         )
       );
     }
@@ -247,9 +280,11 @@ const EditPassengerModal: React.FC<EditPassengerModalProps> = ({
             </DialogContent>
             <DialogActions>
               <Button onClick={onClose}>{t("Cancelar", "Cancel")}</Button>
-              <Button color="error" onClick={() => setIsConfirmOpen(true)}>
-                {t("Eliminar Usuario", "Delete User")}
-              </Button>
+              {isSuperAdmin && (
+                <Button color="error" onClick={() => setIsConfirmOpen(true)}>
+                  {t("Eliminar Usuario", "Delete User")}
+                </Button>
+              )}
               <Button type="submit" variant="contained" color="primary">
                 {t("Guardar Cambios", "Save Changes")}
               </Button>

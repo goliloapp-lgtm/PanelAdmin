@@ -1,6 +1,6 @@
 'use client'
 
-import React, { useState } from "react";
+import React, { useState, useEffect } from "react";
 import AuthGuard from "../components/AuthGuard";
 import PageContainer from "@/app/(DashboardLayout)/components/container/PageContainer";
 import {
@@ -31,11 +31,28 @@ import {
 } from "@/utils/functions";
 import toast from "react-hot-toast";
 import { useLanguage } from "@/contexts/LanguageContext";
+import { getSessionClaims } from "@/utils/adminCheck";
+import { formatFriendlyError } from "@/utils/friendlyError";
 
 export default function MaintenancePage() {
   const { isEn, t } = useLanguage();
   // General states
   const [loadingAction, setLoadingAction] = useState<string | null>(null);
+  const [isSuperAdmin, setIsSuperAdmin] = useState(false);
+
+  useEffect(() => {
+    let active = true;
+    getSessionClaims(false)
+      .then((claims) => {
+        if (active) setIsSuperAdmin(Boolean(claims.superAdmin));
+      })
+      .catch(() => {
+        if (active) setIsSuperAdmin(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
   
   // Cleanup results states
   const [cleanupResult, setCleanupResult] = useState<{
@@ -64,6 +81,15 @@ export default function MaintenancePage() {
 
   // --- CLEANUP HANDLERS ---
   const handleFullCleanup = async () => {
+    if (!isSuperAdmin) {
+      toast.error(
+        t(
+          "Esta acción requiere permisos de Super Administrador.",
+          "This action requires Super Admin permissions."
+        )
+      );
+      return;
+    }
     setLoadingAction("full-cleanup");
     setCleanupResult(null);
     try {
@@ -72,13 +98,28 @@ export default function MaintenancePage() {
       toast.success(t("Limpieza completa ejecutada con éxito", "Full cleanup completed successfully"));
     } catch (err: any) {
       console.error(err);
-      toast.error(`${t("Error al ejecutar limpieza completa", "Error running full cleanup")}: ${err.message || err}`);
+      toast.error(
+        formatFriendlyError(
+          err,
+          t("Error al ejecutar limpieza completa", "Error running full cleanup"),
+          isEn
+        )
+      );
     } finally {
       setLoadingAction(null);
     }
   };
 
   const handleTripsCleanup = async () => {
+    if (!isSuperAdmin) {
+      toast.error(
+        t(
+          "Esta acción requiere permisos de Super Administrador.",
+          "This action requires Super Admin permissions."
+        )
+      );
+      return;
+    }
     setLoadingAction("trips-cleanup");
     setCleanupResult(null);
     try {
@@ -87,13 +128,28 @@ export default function MaintenancePage() {
       toast.success(t("Limpieza de viajes completada", "Trips cleanup completed"));
     } catch (err: any) {
       console.error(err);
-      toast.error(`${t("Error al limpiar viajes", "Error cleaning up trips")}: ${err.message || err}`);
+      toast.error(
+        formatFriendlyError(
+          err,
+          t("Error al limpiar viajes", "Error cleaning up trips"),
+          isEn
+        )
+      );
     } finally {
       setLoadingAction(null);
     }
   };
 
   const handleDriversCleanup = async () => {
+    if (!isSuperAdmin) {
+      toast.error(
+        t(
+          "Esta acción requiere permisos de Super Administrador.",
+          "This action requires Super Admin permissions."
+        )
+      );
+      return;
+    }
     setLoadingAction("drivers-cleanup");
     setCleanupResult(null);
     try {
@@ -102,7 +158,13 @@ export default function MaintenancePage() {
       toast.success(t("Limpieza de conductores inactivos completada", "Inactive drivers cleanup completed"));
     } catch (err: any) {
       console.error(err);
-      toast.error(`${t("Error al limpiar conductores", "Error cleaning up drivers")}: ${err.message || err}`);
+      toast.error(
+        formatFriendlyError(
+          err,
+          t("Error al limpiar conductores", "Error cleaning up drivers"),
+          isEn
+        )
+      );
     } finally {
       setLoadingAction(null);
     }
@@ -229,13 +291,22 @@ export default function MaintenancePage() {
                     )}
                   </Typography>
 
+                  {!isSuperAdmin && (
+                    <Alert severity="info" sx={{ mb: 3 }}>
+                      {t(
+                        "Solo cuentas con permiso Super Administrador pueden ejecutar limpiezas de base de datos.",
+                        "Only accounts with Super Admin permissions can run database cleanups."
+                      )}
+                    </Alert>
+                  )}
+
                   <Stack spacing={2} sx={{ mb: 4 }}>
                     <Button
                       variant="contained"
                       color="primary"
                       size="large"
                       onClick={handleFullCleanup}
-                      disabled={loadingAction !== null}
+                      disabled={loadingAction !== null || !isSuperAdmin}
                       fullWidth
                     >
                       {loadingAction === "full-cleanup" ? (
@@ -250,7 +321,7 @@ export default function MaintenancePage() {
                       color="secondary"
                       size="medium"
                       onClick={handleTripsCleanup}
-                      disabled={loadingAction !== null}
+                      disabled={loadingAction !== null || !isSuperAdmin}
                       fullWidth
                     >
                       {loadingAction === "trips-cleanup" ? (
@@ -265,7 +336,7 @@ export default function MaintenancePage() {
                       color="warning"
                       size="medium"
                       onClick={handleDriversCleanup}
-                      disabled={loadingAction !== null}
+                      disabled={loadingAction !== null || !isSuperAdmin}
                       fullWidth
                     >
                       {loadingAction === "drivers-cleanup" ? (

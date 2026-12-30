@@ -21,6 +21,7 @@ import { assignUserRoleCallable } from "@/utils/functions";
 import { getFirestore, collection, getDocs } from "firebase/firestore";
 import { firebaseApp } from "@/utils/firebase";
 import { queryScopedCollection } from "@/utils/adminCheck";
+import { formatFriendlyError } from "@/utils/friendlyError";
 import toast from "react-hot-toast";
 import { useLanguage } from "@/contexts/LanguageContext";
 
@@ -50,7 +51,7 @@ const AssignRoleModal: React.FC<AssignRoleModalProps> = ({
   onClose,
   onUpdate,
 }) => {
-  const { t } = useLanguage();
+  const { isEn, t } = useLanguage();
   const [users, setUsers] = useState<UserOption[]>([]);
   const [selectedUser, setSelectedUser] = useState<UserOption | null>(null);
   const [selectedRoleId, setSelectedRoleId] = useState<string>("");
@@ -171,7 +172,11 @@ const AssignRoleModal: React.FC<AssignRoleModalProps> = ({
     } catch (error) {
       console.error("Error assigning role:", error);
       toast.error(
-        t("Ocurrió un error al asignar el rol", "An error occurred while assigning the role")
+        formatFriendlyError(
+          error,
+          t("Ocurrió un error al asignar el rol", "An error occurred while assigning the role"),
+          isEn
+        )
       );
     } finally {
       setSaving(false);

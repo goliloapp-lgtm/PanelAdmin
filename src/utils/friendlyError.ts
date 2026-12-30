@@ -449,9 +449,8 @@ export function formatFriendlyError(
   }
 
   if (
-    combined.includes("only a super-admin may verify") ||
-    combined.includes("only a super-admin may approve") ||
-    combined.includes("only a super-admin may review")
+    combined.includes("only a super-admin") ||
+    combined.includes("only a superadmin")
   ) {
     return t(
       "Esta acción requiere permisos de Super Administrador de plataforma. Tu cuenta tiene rol Admin de país pero no el permiso superAdmin necesario.",

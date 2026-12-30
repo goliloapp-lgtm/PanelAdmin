@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useState, useEffect } from "react";
 import {
   Dialog,
   DialogTitle,
@@ -27,6 +27,7 @@ import {
   deactivateDriverCallable,
 } from "@/utils/functions";
 import { formatFriendlyError } from "@/utils/friendlyError";
+import { getSessionClaims } from "@/utils/adminCheck";
 
 import { useLanguage } from "@/contexts/LanguageContext";
 
@@ -45,6 +46,22 @@ const EditRiderModal: React.FC<EditRiderModalProps> = ({
 }) => {
   const { isEn, t } = useLanguage();
   const [isConfirmOpen, setIsConfirmOpen] = useState(false);
+  const [isSuperAdmin, setIsSuperAdmin] = useState(false);
+
+  useEffect(() => {
+    if (!open) return;
+    let active = true;
+    getSessionClaims(false)
+      .then((claims) => {
+        if (active) setIsSuperAdmin(Boolean(claims.superAdmin));
+      })
+      .catch(() => {
+        if (active) setIsSuperAdmin(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [open]);
 
   const validationSchema = React.useMemo(
     () =>
@@ -113,6 +130,15 @@ const EditRiderModal: React.FC<EditRiderModalProps> = ({
   };
 
   const handleDeleteConfirm = async () => {
+    if (!isSuperAdmin) {
+      toast.error(
+        t(
+          "Esta acción requiere permisos de Super Administrador.",
+          "This action requires Super Admin permissions."
+        )
+      );
+      return;
+    }
     try {
       const targetUserId = rider.userId || rider.driverId;
 
@@ -210,9 +236,11 @@ const EditRiderModal: React.FC<EditRiderModalProps> = ({
             </DialogContent>
             <DialogActions>
               <Button onClick={onClose}>{t("Cancelar", "Cancel")}</Button>
-              <Button color="error" onClick={() => setIsConfirmOpen(true)}>
-                {t("Eliminar Conductor", "Delete Driver")}
-              </Button>
+              {isSuperAdmin && (
+                <Button color="error" onClick={() => setIsConfirmOpen(true)}>
+                  {t("Eliminar Conductor", "Delete Driver")}
+                </Button>
+              )}
               <Button type="submit" variant="contained" color="primary">
                 {t("Guardar Cambios", "Save Changes")}
               </Button>

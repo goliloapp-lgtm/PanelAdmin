@@ -20,6 +20,7 @@ import { assignUserRoleCallable } from "@/utils/functions";
 import { Employee } from "./ListEmployees";
 import { getFirestore, collection, getDocs } from "firebase/firestore";
 import { firebaseApp } from "@/utils/firebase";
+import { formatFriendlyError } from "@/utils/friendlyError";
 import toast from "react-hot-toast";
 import { useLanguage } from "@/contexts/LanguageContext";
 
@@ -42,7 +43,7 @@ const EditEmployeeModal: React.FC<EditEmployeeModalProps> = ({
   employee,
   onUpdate,
 }) => {
-  const { t } = useLanguage();
+  const { isEn, t } = useLanguage();
   const [selectedRoleId, setSelectedRoleId] = useState<string>("");
   const [roles, setRoles] = useState<RoleDoc[]>([]);
   const [loadingRoles, setLoadingRoles] = useState(false);
@@ -110,7 +111,11 @@ const EditEmployeeModal: React.FC<EditEmployeeModalProps> = ({
     } catch (error) {
       console.error("Error updating employee role:", error);
       toast.error(
-        t("Ocurrió un error al actualizar el rol", "An error occurred while updating the role")
+        formatFriendlyError(
+          error,
+          t("Ocurrió un error al actualizar el rol", "An error occurred while updating the role"),
+          isEn
+        )
       );
     } finally {
       setSaving(false);
