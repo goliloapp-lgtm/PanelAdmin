@@ -16,7 +16,7 @@ import {
   CircularProgress,
   Typography,
 } from "@mui/material";
-import { updateUser } from "@/utils/user";
+import { assignUserRoleCallable } from "@/utils/functions";
 import { Employee } from "./ListEmployees";
 import { getFirestore, collection, getDocs } from "firebase/firestore";
 import { firebaseApp } from "@/utils/firebase";
@@ -103,7 +103,7 @@ const EditEmployeeModal: React.FC<EditEmployeeModalProps> = ({
     try {
       // If selectedRoleId is empty or "remove", set role field to empty string in db
       const newRoleValue = selectedRoleId === "remove" || !selectedRoleId ? "" : selectedRoleId;
-      await updateUser(employee.id, { role: newRoleValue });
+      await assignUserRoleCallable({ userId: employee.id, roleId: newRoleValue });
       toast.success(t("Rol actualizado con éxito", "Role updated successfully"));
       onUpdate();
       onClose();

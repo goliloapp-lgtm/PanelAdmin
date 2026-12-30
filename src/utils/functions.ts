@@ -1726,3 +1726,20 @@ export const listDriverSettlementHistoryCallable = httpsCallable<
   DriverSettlementHistoryResponse
 >(functions, "listDriverSettlementHistory");
 
+
+/** CF-110: la única puerta que escribe `users/{uid}.role` (reemplaza el updateDoc del panel). */
+export interface AssignUserRoleParams {
+  userId: string;
+  roleId: string;
+}
+
+export interface AssignUserRoleResponse {
+  userId: string;
+  roleId: string | null;
+  roleName: string | null;
+}
+
+export const assignUserRoleCallable = httpsCallable<
+  AssignUserRoleParams,
+  AssignUserRoleResponse
+>(functions, "assignUserRole");

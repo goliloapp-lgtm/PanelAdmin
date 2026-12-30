@@ -17,7 +17,7 @@ import {
   Typography,
   Autocomplete,
 } from "@mui/material";
-import { updateUser } from "@/utils/user";
+import { assignUserRoleCallable } from "@/utils/functions";
 import { getFirestore, collection, getDocs } from "firebase/firestore";
 import { firebaseApp } from "@/utils/firebase";
 import { queryScopedCollection } from "@/utils/adminCheck";
@@ -164,7 +164,7 @@ const AssignRoleModal: React.FC<AssignRoleModalProps> = ({
 
     setSaving(true);
     try {
-      await updateUser(selectedUser.id, { role: selectedRoleId });
+      await assignUserRoleCallable({ userId: selectedUser.id, roleId: selectedRoleId });
       toast.success(t("Rol asignado exitosamente", "Role assigned successfully"));
       onUpdate();
       onClose();
